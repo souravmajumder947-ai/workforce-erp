@@ -21991,6 +21991,75 @@ elif page == "Master Centre":
                 "Salary Master", ["SALARY"],
                 "Reliable_Packaging_Salary_Master_Template.csv", "v64_salary_template"
             )
+            st.markdown("#### Salary amount only — HR Excel update")
+            st.caption("Upload Employee ID, Employee Name and Salary. Existing identity, statutory and bank fields stay unchanged. The current salary and gross rate are updated together only where the prior gross is blank, zero or equal to salary. Different gross rates need separate review. This updates current master rates, not finalized payroll history.")
+            _rate_file = st.file_uploader("HR salary update Excel", type=["xlsx"], key="salary_amount_only_xlsx")
+            if st.session_state.get("salary_amount_only_saved"):
+                st.success(st.session_state.pop("salary_amount_only_saved"))
+            if _rate_file is not None:
+                try:
+                    import math
+                    _rate_file.seek(0)
+                    _rate_input = pd.read_excel(_rate_file, dtype={"Employee ID": str}, engine="openpyxl")
+                    _rate_input.columns = [str(c).strip() for c in _rate_input.columns]
+                    if not {"Employee ID", "Employee Name", "Salary"}.issubset(_rate_input.columns):
+                        raise ValueError("Required columns: Employee ID, Employee Name, Salary.")
+                    _rate_input = _rate_input.dropna(how="all")
+                    _rate_input["Employee ID"] = _rate_input["Employee ID"].fillna("").map(_clean_code)
+                    if _rate_input.empty or _rate_input["Employee ID"].eq("").any() or _rate_input["Employee ID"].duplicated().any():
+                        raise ValueError("Blank or duplicate employee IDs are not allowed.")
+                    _rate_master = read_df("SELECT employee_id,employee_name,division,monthly_salary,gross_pay FROM employees")
+                    _rate_map = {str(r["employee_id"]):r for r in _rate_master.to_dict("records")}
+                    _rate_rows = []
+                    _rate_updates = []
+                    for _, _src in _rate_input.iterrows():
+                        _eid = _src["Employee ID"]
+                        _emp = _rate_map.get(_eid)
+                        _new = float(_src["Salary"])
+                        if not math.isfinite(_new) or _new <= 0 or round(_new,2) != _new:
+                            raise ValueError(f"Invalid salary for employee {_eid}.")
+                        _old = _num(_emp.get("monthly_salary"),0) if _emp else 0
+                        _gross = _num(_emp.get("gross_pay"),0) if _emp else 0
+                        _state = "Ready"
+                        if not _emp:
+                            _state = "Employee not found"
+                        elif " ".join(str(_emp["employee_name"]).upper().split()) != " ".join(str(_src["Employee Name"]).upper().split()):
+                            _state = "Name mismatch"
+                        elif _gross > 0 and abs(_gross-_old) > 0.01:
+                            _state = "Separate gross rate — review"
+                        elif abs(_old-_new)<0.005 and abs(_gross-_new)<0.005:
+                            _state = "Already correct"
+                        else:
+                            _rate_updates.append((_eid,_emp["employee_name"],_emp["division"],_old,_gross,_new))
+                        _rate_rows.append({"Employee ID":_eid,"Employee Name":str(_src["Employee Name"]),"Division":_emp["division"] if _emp else "", "Current Salary":_old,"New Salary":_new,"Status":_state})
+                    st.dataframe(pd.DataFrame(_rate_rows),hide_index=True,use_container_width=True,height=400)
+                    st.caption(f"{len(_rate_updates)} ready · {len(_rate_rows)-len(_rate_updates)} unchanged or requiring review")
+                    if _rate_updates and st.button("Apply verified salary amounts",type="primary",key="salary_amount_only_apply"):
+                        _conn = get_pg_conn()
+                        try:
+                            _cur = _conn.cursor()
+                            try:
+                                for _eid,_name,_div,_old,_gross,_new in _rate_updates:
+                                    _cur.execute("""UPDATE employees SET monthly_salary=%s,gross_pay=%s
+                                        WHERE employee_id=%s AND employee_name=%s AND division=%s
+                                        AND COALESCE(monthly_salary,0)=%s AND COALESCE(gross_pay,0)=%s""",
+                                        (_new,_new,_eid,_name,_div,_old,_gross))
+                                    if _cur.rowcount != 1:
+                                        raise ValueError(f"Master changed for employee {_eid}; reload and retry.")
+                                _conn.commit()
+                            finally:
+                                _cur.close()
+                        except Exception:
+                            _conn.rollback()
+                            raise
+                        finally:
+                            _conn.close()
+                        record_audit_event(_current_user["username"],"SALARY_AMOUNT_UPDATE","Salary Master","Employee","",f"{len(_rate_updates)} salary amounts updated from HR Excel")
+                        st.session_state["salary_amount_only_saved"] = f"Saved {len(_rate_updates)} salary amounts successfully."
+                        st.rerun()
+                except Exception as _rate_exc:
+                    st.error(f"Salary amount update failed: {_rate_exc}")
+
             st.markdown('<div class="v5-section">Legacy Salary Excel Import (optional)</div>', unsafe_allow_html=True)
             selected_master_div=st.selectbox(
                 "Expected Division",DIVISIONS,key="v54_salary_master_div"
