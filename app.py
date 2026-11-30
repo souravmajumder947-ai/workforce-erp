@@ -5250,6 +5250,82 @@ def _get_payroll_adjustments(payroll_month, division=None):
     return read_df(sql, tuple(params))
 
 
+def hr_monthly_workbook_preview(uploaded, month_value):
+    """Read approved payroll inputs independently of raw biometric attendance."""
+    import math
+    from decimal import Decimal, ROUND_HALF_UP
+    first, last = _month_range(month_value)
+    days = (last-first).days+1
+    def money(v):
+        return float(Decimal(str(v)).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    def number(v, label, *, credit=False, na_zero=False):
+        if na_zero and (pd.isna(v) or str(v).strip().upper() in {"#N/A","N/A"}):
+            return 0.0
+        if pd.isna(v) or str(v).strip()=="":
+            raise ValueError(f"Missing {label}")
+        n=float(v)
+        if not math.isfinite(n) or (n<0 and not credit):
+            raise ValueError(f"Invalid {label}")
+        return n
+    specs={"Paid Days & OT":["Paid Days","OT Days"],"PF Wage":["PF Wage"],"ESIC Wage":["ESIC Wage"],
+           "Salary Increment":["Revised Salary"],"Advance":["Advance Deduction"],
+           "Penalty":["Approved Penalty Amount"],"TDS Deduction":["Amount"],
+           "Other Deduction":["Amount"],"Fooding":["Fooding Deduction"]}
+    raw=pd.read_excel(uploaded,sheet_name=None,engine="openpyxl",dtype={"Employee ID":str},keep_default_na=False)
+    source={}
+    for sheet,fields in specs.items():
+        if sheet not in raw: raise ValueError(f"Missing worksheet: {sheet}")
+        df=raw[sheet].dropna(how="all").copy()
+        if not {"Employee ID","Employee Name",*fields}.issubset(df.columns):
+            raise ValueError(f"Missing columns in {sheet}")
+        df["Employee ID"]=df["Employee ID"].map(_clean_code)
+        if df["Employee ID"].eq("").any() or df["Employee ID"].duplicated().any():
+            raise ValueError(f"Blank or duplicate employee IDs in {sheet}")
+        source[sheet]=df.set_index("Employee ID").to_dict("index")
+    ids=set(source["Paid Days & OT"])
+    if any(set(v)!=ids for v in source.values()): raise ValueError("Employee lists differ between worksheets.")
+    master=read_df("SELECT employee_id,employee_name,division,department,designation,status FROM employees")
+    lookup={str(r["employee_id"]):r for r in master.to_dict("records")}
+    pf_rate=get_setting_float("pf_employee_rate_pct",12.0)/100
+    esic_rate=get_setting_float("esic_employee_rate_pct",0.75)/100
+    results=[]
+    for eid in sorted(ids):
+        a=source["Paid Days & OT"][eid]; e=lookup.get(eid)
+        if not e: raise ValueError(f"Employee {eid} not found in Employee Master.")
+        if any(" ".join(str(v[eid]["Employee Name"]).upper().split())!=" ".join(str(e["employee_name"]).upper().split()) for v in source.values()):
+            raise ValueError(f"Employee name mismatch: {eid}")
+        paid=number(a["Paid Days"],f"{eid} paid days")
+        ot=number(a["OT Days"],f"{eid} OT days")
+        if paid>days or ot>days: raise ValueError(f"Days exceed calendar month: {eid}")
+        salary=number(source["Salary Increment"][eid]["Revised Salary"],f"{eid} revised salary")
+        pfw=number(source["PF Wage"][eid]["PF Wage"],f"{eid} PF wage")
+        esiw=number(source["ESIC Wage"][eid]["ESIC Wage"],f"{eid} ESIC wage")
+        advance=number(source["Advance"][eid]["Advance Deduction"],f"{eid} advance")
+        penalty=number(source["Penalty"][eid]["Approved Penalty Amount"],f"{eid} penalty")
+        tds=number(source["TDS Deduction"][eid]["Amount"],f"{eid} TDS",na_zero=True)
+        other=number(source["Other Deduction"][eid]["Amount"],f"{eid} other deduction")
+        food=number(source["Fooding"][eid]["Fooding Deduction"],f"{eid} fooding",credit=True)
+        dep=str(e["department"]); des=str(e["designation"])
+        eligible=any(word in des.casefold().split() for word in ("supervisor","helper","operator")) or any(word in dep.casefold() for word in ("store","reel","maintenance"))
+        issues=[]
+        if ot and not eligible: issues.append("OT eligibility requires confirmation")
+        if paid and salary<=0: issues.append("Missing wage")
+        if str(e["status"]).upper()!="ACTIVE" and (paid or ot): issues.append("Inactive employee with paid days")
+        if penalty and not str(source["Penalty"][eid].get("Approval Reference","")).strip(): issues.append("Penalty approval reference missing")
+        # Preserve the HR-approved OT day amount in the draft, never silently remove it.
+        gross=money(salary/days*paid); otp=money(salary/days*ot)
+        pf=money(pfw*paid/days*pf_rate); esic=money(esiw*esic_rate)
+        total=money(gross+otp); deduction=money(pf+esic+advance+penalty+tds+other+food)
+        net=money(total-deduction)
+        if net<0: issues.append("Negative net requires review")
+        results.append({"Division":str(e["division"]),"Employee ID":eid,"Employee Name":str(e["employee_name"]),"Department":dep,"Designation":des,
+              "Monthly Salary":salary,"Calendar Days":days,"Paid Days":paid,"OT Days":ot,"OT Eligible":eligible,
+              "PF Wage":pfw,"ESIC Wage":esiw,"Gross Earned":gross,"OT Pay":otp,"Total Payable":total,"PF":pf,"ESIC":esic,
+              "TDS":tds,"Advance":advance,"Fine":penalty,"Other Deduction":other,"Fooding":food,"Total Deduction":deduction,
+              "Calculated Net":net,"Payroll State":"; ".join(issues) if issues else "Ready"})
+    return pd.DataFrame(results)
+
+
 def calculate_live_payroll(payroll_month, division=ALL_DIVISIONS, *, monthly_attendance=None):
     first_day, last_day = _month_range(payroll_month)
     calendar_days = (last_day - first_day).days + 1
@@ -15837,10 +15913,32 @@ elif page == "Payroll":
     else:
         _v141_pay_section=st.radio(
             "Payroll View",
-            ["Live Payroll","Adjustments","Final Salary Import","Finalize & History"],
+            ["Live Payroll","HR Approved Workbook","Adjustments","Final Salary Import","Finalize & History"],
             horizontal=True,
             key="v141_payroll_section"
         )
+        if _v141_pay_section=="HR Approved Workbook":
+            st.subheader("HR-approved monthly payroll")
+            st.info("Draft calculation only. Select the intended payroll month. All worksheets are treated as that month. Biometric attendance remains separate. Review OT eligibility and penalty exceptions before using these amounts for payroll.")
+            if can_edit_hr(_current_role):
+                _hr_workbook=st.file_uploader("Upload HR-approved payroll workbook",type=["xlsx"],key="hr_approved_monthly_workbook")
+                if _hr_workbook is not None:
+                    try:
+                        _hr_result=hr_monthly_workbook_preview(_hr_workbook,global_payroll_month)
+                        if global_division!=ALL_DIVISIONS:
+                            _hr_result=_hr_result[_hr_result["Division"]==global_division]
+                        _hr_blockers=int(_hr_result["Payroll State"].ne("Ready").sum())
+                        st.caption(f"{global_payroll_month:%B %Y} · {len(_hr_result)} employees · {_hr_blockers} requiring review")
+                        v5_kpis([("Gross Earned",v5_money(_hr_result["Gross Earned"].sum()),"HR approved days","blue"),
+                                 ("OT Pay",v5_money(_hr_result["OT Pay"].sum()),"HR approved OT days","warn"),
+                                 ("Calculated Net",v5_money(_hr_result["Calculated Net"].sum()),"Draft only","blue")])
+                        st.dataframe(payroll_total_style(payroll_with_grand_total(_hr_result)),hide_index=True,use_container_width=True)
+                        st.download_button("Download HR payroll draft",make_excel_report(payroll_with_grand_total(_hr_result),"HR Approved Payroll Draft",f"{global_division} | {global_payroll_month:%B %Y}"),file_name=f"HR_Payroll_Draft_{global_payroll_month:%Y-%m}.xlsx")
+                    except Exception as exc:
+                        st.error(f"Workbook validation failed: {exc}")
+            else:
+                st.warning("HR edit permission required.")
+
         if _v141_pay_section=="Live Payroll":
             payroll=calculate_live_payroll(global_payroll_month,global_division)
             if payroll.empty:
