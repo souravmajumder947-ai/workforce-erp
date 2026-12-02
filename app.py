@@ -15919,23 +15919,65 @@ elif page == "Payroll":
         )
         if _v141_pay_section=="HR Approved Workbook":
             st.subheader("HR-approved monthly payroll")
-            st.info("Draft calculation only. Select the intended payroll month. All worksheets are treated as that month. Biometric attendance remains separate. Review OT eligibility and penalty exceptions before using these amounts for payroll.")
+            st.info("Select the intended payroll month. Save Draft stores the calculated results for review. Review the flagged rows before finalizing payroll.")
             if can_edit_hr(_current_role):
-                _hr_workbook=st.file_uploader("Upload HR-approved payroll workbook",type=["xlsx"],key="hr_approved_monthly_workbook")
-                if _hr_workbook is not None:
-                    try:
-                        _hr_result=hr_monthly_workbook_preview(_hr_workbook,global_payroll_month)
-                        if global_division!=ALL_DIVISIONS:
-                            _hr_result=_hr_result[_hr_result["Division"]==global_division]
-                        _hr_blockers=int(_hr_result["Payroll State"].ne("Ready").sum())
+                _draft_month = global_payroll_month.strftime("%Y-%m")
+                _hr_workbook = st.file_uploader(
+                    "Upload HR-approved payroll workbook", type=["xlsx"],
+                    key=f"hr_approved_monthly_workbook_{_draft_month}",
+                )
+                try:
+                    upsert("""CREATE TABLE IF NOT EXISTS hr_payroll_drafts (
+                        draft_id BIGSERIAL PRIMARY KEY,
+                        payroll_month TEXT NOT NULL,
+                        workbook_name TEXT NOT NULL,
+                        payroll_rows TEXT NOT NULL,
+                        saved_by TEXT NOT NULL,
+                        saved_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+                    )""", ())
+                    _saved_draft = read_df(
+                        """SELECT workbook_name, payroll_rows, saved_at FROM hr_payroll_drafts
+                        WHERE payroll_month=? ORDER BY draft_id DESC LIMIT 1""",
+                        (_draft_month,),
+                    )
+                    _hr_result = None
+                    if _hr_workbook is not None:
+                        _hr_result = hr_monthly_workbook_preview(_hr_workbook, global_payroll_month)
+                        if global_division == ALL_DIVISIONS and not _hr_result.empty:
+                            _draft_rows = _hr_result.to_json(orient="records", double_precision=10)
+                            _matches_saved = not _saved_draft.empty and _saved_draft.iloc[0]["payroll_rows"] == _draft_rows
+                            if _matches_saved:
+                                st.success(f"Payroll draft saved for {global_payroll_month:%B %Y} ({len(_hr_result):,} employees).")
+                            elif st.button("Save Payroll Draft", type="primary", key=f"save_hr_draft_{_draft_month}"):
+                                upsert(
+                                    """INSERT INTO hr_payroll_drafts
+                                    (payroll_month, workbook_name, payroll_rows, saved_by)
+                                    VALUES (?, ?, ?, ?)""",
+                                    (_draft_month, _hr_workbook.name, _draft_rows, _current_user["username"]),
+                                )
+                                st.rerun()
+                        elif global_division != ALL_DIVISIONS:
+                            st.info("Select All Divisions to save the complete workbook draft.")
+                    elif not _saved_draft.empty:
+                        import json
+                        _saved_row = _saved_draft.iloc[0]
+                        _hr_result = pd.DataFrame(json.loads(_saved_row["payroll_rows"]))
+                        st.success(f"Loaded the saved {global_payroll_month:%B %Y} draft from {_saved_row['workbook_name']}.")
+                    if _hr_result is not None:
+                        if global_division != ALL_DIVISIONS:
+                            _hr_result = _hr_result[_hr_result["Division"] == global_division]
+                        _hr_blockers = int(_hr_result["Payroll State"].ne("Ready").sum())
                         st.caption(f"{global_payroll_month:%B %Y} · {len(_hr_result)} employees · {_hr_blockers} requiring review")
-                        v5_kpis([("Gross Earned",v5_money(_hr_result["Gross Earned"].sum()),"HR approved days","blue"),
-                                 ("OT Pay",v5_money(_hr_result["OT Pay"].sum()),"HR approved OT days","warn"),
-                                 ("Calculated Net",v5_money(_hr_result["Calculated Net"].sum()),"Draft only","blue")])
-                        st.dataframe(payroll_total_style(payroll_with_grand_total(_hr_result)),hide_index=True,use_container_width=True)
-                        st.download_button("Download HR payroll draft",make_excel_report(payroll_with_grand_total(_hr_result),"HR Approved Payroll Draft",f"{global_division} | {global_payroll_month:%B %Y}"),file_name=f"HR_Payroll_Draft_{global_payroll_month:%Y-%m}.xlsx")
-                    except Exception as exc:
-                        st.error(f"Workbook validation failed: {exc}")
+                        v5_kpis([("Gross Earned", v5_money(_hr_result["Gross Earned"].sum()), "HR approved days", "blue"),
+                                 ("OT Pay", v5_money(_hr_result["OT Pay"].sum()), "HR approved OT days", "warn"),
+                                 ("Calculated Net", v5_money(_hr_result["Calculated Net"].sum()), "Draft only", "blue")])
+                        _hr_export = payroll_with_grand_total(_hr_result)
+                        st.dataframe(payroll_total_style(_hr_export), hide_index=True, use_container_width=True)
+                        st.download_button("Download HR payroll draft", make_excel_report(
+                            _hr_export, "HR Approved Payroll Draft", f"{global_division} | {global_payroll_month:%B %Y}"
+                        ), file_name=f"HR_Payroll_Draft_{_draft_month}.xlsx")
+                except Exception as exc:
+                    st.error(f"Payroll draft could not be processed: {exc}")
             else:
                 st.warning("HR edit permission required.")
 
