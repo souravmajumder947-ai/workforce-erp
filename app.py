@@ -5313,14 +5313,19 @@ def hr_monthly_workbook_preview(uploaded, month_value):
         if str(e["status"]).upper()!="ACTIVE" and (paid or ot): issues.append("Inactive employee with paid days")
         if penalty and not str(source["Penalty"][eid].get("Approval Reference","")).strip(): issues.append("Penalty approval reference missing")
         # Preserve the HR-approved OT day amount in the draft, never silently remove it.
+        allowance_value = a.get("Fixed Variable Allowance", "")
+        fixed_allowance = 0.0 if pd.isna(allowance_value) or str(allowance_value).strip() == "" else money(
+            number(allowance_value, f"{eid} Fixed Variable Allowance")
+        )
         gross=money(salary/days*paid); otp=money(salary/days*ot)
         pf=money(pfw*paid/days*pf_rate); esic=money(esiw*esic_rate)
-        total=money(gross+otp); deduction=money(pf+esic+advance+penalty+tds+other+food)
+        total=money(gross+otp+fixed_allowance); deduction=money(pf+esic+advance+penalty+tds+other+food)
         net=money(total-deduction)
         if net<0: issues.append("Negative net requires review")
         results.append({"Division":str(e["division"]),"Employee ID":eid,"Employee Name":str(e["employee_name"]),"Department":dep,"Designation":des,
               "Monthly Salary":salary,"Calendar Days":days,"Paid Days":paid,"OT Days":ot,"OT Eligible":eligible,
-              "PF Wage":pfw,"ESIC Wage":esiw,"Gross Earned":gross,"OT Pay":otp,"Total Payable":total,"PF":pf,"ESIC":esic,
+              "PF Wage":pfw,"ESIC Wage":esiw,"Gross Earned":gross,"OT Pay":otp,
+              "Fixed Variable Allowance":fixed_allowance,"Total Payable":total,"PF":pf,"ESIC":esic,
               "TDS":tds,"Advance":advance,"Fine":penalty,"Other Deduction":other,"Fooding":food,"Total Deduction":deduction,
               "Calculated Net":net,"Payroll State":"; ".join(issues) if issues else "Ready"})
     return pd.DataFrame(results)
@@ -5656,7 +5661,7 @@ def payroll_with_grand_total(frame):
     total["S.No"] = ""
     additive = {"Monthly Salary", "Calendar Days", "Attendance Records", "Paid Days",
                 "Present Days", "WO", "Paid Leave", "LWP/Absent", "HR Review", "Missing Days",
-                "OT Hours", "Gross Earned", "Fixed Allowance Earned", "OT Pay",
+                "OT Hours", "Gross Earned", "Fixed Allowance Earned", "Fixed Variable Allowance", "OT Pay",
                 "Performance Incentive", "Attendance Bonus", "Endorsement Allowance",
                 "Total Payable", "PF", "ESIC", "TDS", "Advance", "Other Deduction", "Fine",
                 "Fooding", "Total Deduction", "Calculated Net", "Net Payable"}
@@ -15919,6 +15924,7 @@ elif page == "Payroll":
         )
         if _v141_pay_section=="HR Approved Workbook":
             st.subheader("HR-approved monthly payroll")
+            st.caption("For a full fixed earning, add a Fixed Variable Allowance column to Paid Days & OT. Enter the amount by employee. Blank amounts are zero.")
             st.info("Select the intended payroll month. Save Draft stores the calculated results for review. Review the flagged rows before finalizing payroll.")
             if can_edit_hr(_current_role):
                 _draft_month = global_payroll_month.strftime("%Y-%m")
@@ -15971,6 +15977,8 @@ elif page == "Payroll":
                         v5_kpis([("Gross Earned", v5_money(_hr_result["Gross Earned"].sum()), "HR approved days", "blue"),
                                  ("OT Pay", v5_money(_hr_result["OT Pay"].sum()), "HR approved OT days", "warn"),
                                  ("Calculated Net", v5_money(_hr_result["Calculated Net"].sum()), "Draft only", "blue")])
+                        if "Fixed Variable Allowance" not in _hr_result.columns:
+                            _hr_result = _hr_result.assign(**{"Fixed Variable Allowance": 0.0})
                         _hr_export = payroll_with_grand_total(_hr_result)
                         st.dataframe(payroll_total_style(_hr_export), hide_index=True, use_container_width=True)
                         st.download_button("Download HR payroll draft", make_excel_report(
