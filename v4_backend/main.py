@@ -1,11 +1,14 @@
 """Local-only fictional ERP API. No database connections."""
 import os, secrets, time, hmac, hashlib
+from collections import deque
+from datetime import datetime, timezone
+from threading import RLock
 from fastapi import FastAPI, HTTPException, Depends, Request
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app=FastAPI(title="ERP V4 fictional API")
+app=FastAPI(title="ERP V5 fictional API")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5174","http://localhost:5173","http://127.0.0.1:5174","http://127.0.0.1:5173"],allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"])
 roles={"admin":"Admin","hr":"HR","md":"Management"}
 passwords={}
@@ -15,6 +18,11 @@ for user in roles:
         salt=secrets.token_bytes(16)
         passwords[user]=(salt,hashlib.scrypt(password.encode(),salt=salt,n=16384,r=8,p=1))
 sessions={}
+lock=RLock()
+activity=deque(maxlen=500)
+def log(user, action):
+    with lock:
+        activity.appendleft({'time':datetime.now(timezone.utc).isoformat(),'user':user,'action':action})
 attempts={}
 bearer=HTTPBearer(auto_error=False)
 class Login(BaseModel):
@@ -34,7 +42,8 @@ def login(body:Login,request:Request):
     for k,v in list(sessions.items()):
         if v[1]<=now: sessions.pop(k,None)
     sessions[token]=(body.username,now+1800)
-    return {"token":token,"role":roles[body.username]}
+    log(body.username,"Login")
+    return {"token":token,"role":roles[body.username],"expires_in":1800}
 def identity(auth:HTTPAuthorizationCredentials|None=Depends(bearer)):
     token=auth.credentials if auth else ""
     session=sessions.get(token)
@@ -43,11 +52,13 @@ def identity(auth:HTTPAuthorizationCredentials|None=Depends(bearer)):
 def permit(*allowed):
     def check(identity_value=Depends(identity)):
         if identity_value[1] not in allowed: raise HTTPException(403,"Role not permitted")
+        log(identity_value[1],"Access protected endpoint")
         return identity_value
     return check
 @app.post("/logout")
 def logout(user=Depends(identity)):
     sessions.pop(user[0],None)
+    log(user[1],"Logout")
     return {"ok":True}
 @app.get("/health")
 def health(): return {"mode":"fictional","database":False}
@@ -60,3 +71,11 @@ def payroll(user=Depends(permit("admin","hr"))):
 @app.get("/md")
 def md(user=Depends(permit("admin","md"))):
     return {"production":2480,"previous_production":2300,"workforce":240,"cost_per_ton":1380,"target":2700,"machines":[{"name":"Corrugator A","output":1100,"people":100},{"name":"Corrugator B","output":880,"people":85},{"name":"Printing","output":500,"people":55}]}
+
+@app.get("/me")
+def me(user=Depends(identity)):
+    return {"role":roles[user[1]],"username":user[1]}
+@app.get("/activity")
+def audit_activity(user=Depends(permit("admin"))):
+    with lock:
+        return list(activity)
