@@ -86,7 +86,55 @@ function TiltCard({item,index}: {item: typeof metrics[number],index:number}) {
   </motion.div>
 }
 
+
+type DemoRow = { name:string; site:string; date:string; status:string; value:number }
+const sites=['Demo Plant A','Demo Plant B','Demo Office']
+const catalog: Record<string,{label:string;names:string[];unit:string}> = {
+ 'Employee 360°':{label:'Monthly salary',names:['Demo Employee A','Demo Employee B','Demo Employee C'],unit:'₹'},
+ 'HR Management':{label:'Headcount',names:['Operations','Maintenance','Administration'],unit:'people'},
+ 'Attendance':{label:'Paid days',names:['Demo Employee A','Demo Employee B','Demo Employee C'],unit:'days'},
+ 'Payroll':{label:'Illustrative net pay',names:['Demo Employee A','Demo Employee B','Demo Employee C'],unit:'₹'},
+ 'Production':{label:'Output',names:['Corrugator','Printing','Finishing'],unit:'T'},
+ 'Contractors':{label:'Workers',names:['Vendor A','Vendor B','Vendor C'],unit:'people'},
+ 'Reel & RM Stock':{label:'Stock',names:['Paper A','Paper B','Paper C'],unit:'T'},
+ 'Store & Dispatch':{label:'Orders',names:['Dispatch A','Dispatch B','Dispatch C'],unit:'orders'},
+ 'Internal Audit':{label:'Score',names:['Store','Production','Dispatch'],unit:'%'},
+ 'Reports Center':{label:'Sample records',names:['Attendance','Payroll','Production'],unit:'rows'},
+ 'JARVIS AI':{label:'Sample insights',names:['Production','Workforce','Audit'],unit:'items'},
+ 'Security Center':{label:'Sample sessions',names:['Admin','HR','Management'],unit:'sessions'},
+ 'Settings':{label:'Sample options',names:['Appearance','Notifications','Access'],unit:'items'}
+}
+function exportRows(rows:DemoRow[],name:string,label:string,unit:string,format:'csv'|'xls'){
+ const data=[['Name','Site','Date','Status',label+' ('+unit+')'],...rows.map(r=>[r.name,r.site,r.date,r.status,String(r.value)])]
+ const esc=(v:string)=>v.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c))
+ const body=format==='csv'?'\uFEFF'+data.map(row=>row.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',')).join('\r\n'):'<html><meta charset="utf-8"><table>'+data.map(row=>'<tr>'+row.map(v=>'<td>'+esc(v)+'</td>').join('')+'</tr>').join('')+'</table></html>'
+ const url=URL.createObjectURL(new Blob([body],{type:format==='csv'?'text/csv;charset=utf-8':'application/vnd.ms-excel'}))
+ const link=document.createElement('a');link.href=url;link.download='fictional-'+name.replace(/[^a-z0-9]+/gi,'-')+'.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
+}
+function ModuleView({page,plant,from,to}:{page:string;plant:string;from:string;to:string}){
+ const config=catalog[page]
+ const [search,setSearch]=useState('')
+ const [selected,setSelected]=useState('')
+ const [question,setQuestion]=useState('Production summary')
+ const [notice,setNotice]=useState(true)
+ const [compact,setCompact]=useState(false)
+ const [report,setReport]=useState('Production')
+ const source=page==='Reports Center'?catalog[report]:config
+ const rows=source.names.flatMap((name,i)=>[0,1,2].map(j=>({name,site:sites[i],date:'2026-11-'+String(10+j*7).padStart(2,'0'),status:j===2?'Review':'Ready',value:source.unit==='₹'?30000+i*5000+j*1000:source.unit==='%'?80+i*5+j:12+i*8+j*3}))).filter(r=>(plant==='All Demo Plants'||r.site===plant)&&r.date>=from&&r.date<=to&&r.name.toLowerCase().includes(search.toLowerCase()))
+ const chosen=rows.find(r=>r.name===selected)||rows[0]
+ return <div className={compact?'module-view compact':'module-view'}>
+ <div className="kpi-grid">{[{label:'Sample records',value:rows.length},{label:'Ready',value:rows.filter(r=>r.status==='Ready').length},{label:'Review',value:rows.filter(r=>r.status==='Review').length}].map(m=><div className="glass panel" key={m.label}><p>{m.label}</p><h2><Counter value={String(m.value)}/></h2></div>)}</div>
+ {page==='Employee 360°'&&chosen&&<div className="glass panel profile-v3"><div className="profile-avatar"><UserRound size={44}/></div><div><h2>{chosen.name}</h2><p>{chosen.site} · Fictional employee profile</p><div className="profile-facts"><span>Salary: ₹{chosen.value.toLocaleString('en-IN')}</span><span>Attendance: 96% (sample)</span><span>Warning letters: 0 (sample)</span><span>Performance: 88% (sample)</span></div></div></div>}
+ {page==='JARVIS AI'&&<div className="glass panel jarvis-command"><Sparkles size={38}/><h2>JARVIS Command Centre</h2><p>Offline scripted demo — no external AI or company data.</p><select value={question} onChange={e=>setQuestion(e.target.value)}>{['Production summary','Attendance summary','Audit summary'].map(q=><option key={q}>{q}</option>)}</select><p role="status">{question==='Production summary'?'Sample monthly production: 2,480 T.':question==='Attendance summary'?'Sample company-wide attendance: 96%.':'Sample audit score: 86%. These are fixed illustrative responses.'}</p></div>}
+ {page==='Settings'&&<div className="glass panel"><h3>Session preferences</h3><label><input type="checkbox" checked={notice} onChange={e=>setNotice(e.target.checked)}/> Show demo notices</label><label><input type="checkbox" checked={compact} onChange={e=>setCompact(e.target.checked)}/> Compact table</label>{notice&&<p>Preferences affect this demo module only.</p>}</div>}
+ <div className="glass panel"><div className="module-toolbar"><h3>{page==='Reports Center'?'Report preview':page+' records'}</h3>{page==='Reports Center'&&<select value={report} onChange={e=>setReport(e.target.value)}>{['Production','Attendance','Payroll','Internal Audit'].map(v=><option key={v}>{v}</option>)}</select>}<input aria-label="Search sample records" placeholder="Search records" value={search} onChange={e=>setSearch(e.target.value)}/><button className="primary-button" onClick={()=>exportRows(rows,page,source.label,source.unit,'csv')}>CSV</button><button className="primary-button" onClick={()=>exportRows(rows,page,source.label,source.unit,'xls')}>Excel-compatible</button></div>
+ <div className="table-scroll"><table className="machine-table"><thead><tr><th>Name</th><th>Site</th><th>Date</th><th>{source.label} ({source.unit})</th><th>Status</th></tr></thead><tbody>{rows.map((r,i)=><tr key={i}><td>{page==='Employee 360°'?<button className="record-link" onClick={()=>setSelected(r.name)}>{r.name}</button>:r.name}</td><td>{r.site}</td><td>{r.date}</td><td>{r.value.toLocaleString('en-IN')}</td><td>{r.status}</td></tr>)}</tbody></table>{!rows.length&&<p>No fictional records in this selection.</p>}</div></div>
+ <div className="glass panel"><h3>{source.label} — sample records</h3><ResponsiveContainer width="100%" height={220}><AreaChart data={rows.map((r,i)=>({day:String(i+1),output:r.value}))}><XAxis dataKey="day" stroke="#94a3b8"/><YAxis stroke="#94a3b8"/><Tooltip contentStyle={{background:'#14263d'}}/><Area dataKey="output" stroke="#22d3ee" fill="#22d3ee44"/></AreaChart></ResponsiveContainer></div></div>
+}
+
 function App() {
+  const [from,setFrom]=useState('2026-11-01')
+  const [to,setTo]=useState('2026-11-30')
   const [clock,setClock]=useState(new Date())
   const [fullError,setFullError]=useState('')
   useEffect(()=>{const id=setInterval(()=>setClock(new Date()),1000);return ()=>clearInterval(id)},[])
@@ -97,12 +145,9 @@ function App() {
   const [notifications, setNotifications] = useState(false)
 
   const factor = plant === 'Demo Plant A' ? 0.6
-    : plant === 'Demo Plant B' ? 0.4 : 1
+    : plant === 'Demo Plant B' ? 0.4 : plant === 'Demo Office' ? 0 : 1
 
-  const chartData = production.map(item => ({
-    ...item,
-    output: Math.round(item.output * factor)
-  }))
+  const chartData = production.map((item,i) => ({...item,day:'2026-11-'+String(10+i).padStart(2,'0'),output:Math.round(item.output*factor)})).filter(item=>item.day>=from&&item.day<=to)
 
   return (
     <div className="erp-shell">
@@ -115,7 +160,7 @@ function App() {
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP 2.0</small>
+              <small>WORKFORCE ERP V3</small>
             </div>
           )}
         </div>
@@ -193,15 +238,17 @@ function App() {
                 <option>All Demo Plants</option>
                 <option>Demo Plant A</option>
                 <option>Demo Plant B</option>
+                <option>Demo Office</option>
               </select>
               <ChevronDown size={16} />
             </div>
           </div>
 
+          <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>Fictional November 2026 records · MD dates filter daily chart only</small></div>
           {active === 'MD Dashboard' ? (
             <>
               <div className="kpi-grid">
-                {[...metrics.map((m,i)=>({...m,value:i===0?Math.round(2480*factor).toLocaleString('en-IN')+' T':i===1?String(Math.round(240*factor)):m.value})),{label:'Tonnage per person',value:'10.33 T',icon:TrendingUp,color:'#34d399'}].map((item,index)=><TiltCard key={item.label} item={item} index={index}/>)} 
+                {[...metrics.map((m,i)=>({...m,value:i===0?Math.round(2480*factor).toLocaleString('en-IN')+' T':i===1?String(Math.round(240*factor)):m.value})),{label:'Tonnage per person',value:factor===0?'0 T':'10.33 T',icon:TrendingUp,color:'#34d399'}].map((item,index)=><TiltCard key={item.label} item={item} index={index}/>)} 
               </div>
 
               <div className="ring-grid">
@@ -210,7 +257,7 @@ function App() {
               <div className="dashboard-grid">
                 <div className="glass panel">
                   <h3>Production Performance</h3>
-                  <p>Daily output · {plant}</p>
+                  <p>Daily output · {plant} · selected dates</p><button className="primary-button" onClick={()=>exportRows(chartData.map(r=>({name:'Daily output',site:plant,date:r.day,status:'Sample',value:r.output})),'MD-production','Output','T','csv')}>Export daily CSV</button>
 
                   <ResponsiveContainer width="100%" height={290}>
                     <AreaChart data={chartData}>
@@ -284,15 +331,7 @@ function App() {
               </div>
             </>
           ) : (
-            <div className="glass panel">
-              <h2>{active}</h2>
-              <p>Module interface under development.</p>
-              <p>No production database is connected.</p>
-              <button className="primary-button"
-                onClick={() => setActive('MD Dashboard')}>
-                Return to MD Dashboard
-              </button>
-            </div>
+            <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
           )}
         </motion.section>
 
