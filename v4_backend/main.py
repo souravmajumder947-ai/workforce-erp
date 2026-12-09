@@ -1,6 +1,6 @@
 """Local-only fictional ERP API. No database connections."""
 import os, secrets, time, hmac, hashlib
-from collections import deque
+from demo_v6 import install, audit, db, rows
 from datetime import datetime, timezone
 from threading import RLock
 from fastapi import FastAPI, HTTPException, Depends, Request
@@ -19,10 +19,9 @@ for user in roles:
         passwords[user]=(salt,hashlib.scrypt(password.encode(),salt=salt,n=16384,r=8,p=1))
 sessions={}
 lock=RLock()
-activity=deque(maxlen=500)
+
 def log(user, action):
-    with lock:
-        activity.appendleft({'time':datetime.now(timezone.utc).isoformat(),'user':user,'action':action})
+    audit(user,action)
 attempts={}
 bearer=HTTPBearer(auto_error=False)
 class Login(BaseModel):
@@ -61,7 +60,7 @@ def logout(user=Depends(identity)):
     log(user[1],"Logout")
     return {"ok":True}
 @app.get("/health")
-def health(): return {"mode":"fictional","database":False}
+def health(): return {"mode":"fictional","database":"local SQLite only","production_database":False}
 @app.get("/employees")
 def employees(user=Depends(permit("admin","hr"))):
     return [{"id":"DEMO-001","name":"Demo Employee A","designation":"Operator","joining":"2024-04-01","salary":30000,"paid_days":26,"ot_hours":8,"warnings":0,"attendance":96},{"id":"DEMO-002","name":"Demo Employee B","designation":"Supervisor","joining":"2023-06-01","salary":35000,"paid_days":25,"ot_hours":4,"warnings":1,"attendance":92}]
@@ -77,5 +76,6 @@ def me(user=Depends(identity)):
     return {"role":roles[user[1]],"username":user[1]}
 @app.get("/activity")
 def audit_activity(user=Depends(permit("admin"))):
-    with lock:
-        return list(activity)
+    with db() as c:return rows(c,'SELECT * FROM audit ORDER BY rowid DESC LIMIT 500')
+
+install(app,permit)
