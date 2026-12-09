@@ -15,6 +15,7 @@ import {
 import './App.css'
 import SecureWorkspace from './SecureWorkspace'
 import LoginGate from './LoginGate'
+import V6 from './V6'
 
 const modules = [
   { name: 'MD Dashboard', icon: LayoutDashboard },
@@ -141,6 +142,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
   const [clock,setClock]=useState(new Date())
   const [fullError,setFullError]=useState('')
   useEffect(()=>{const id=setInterval(()=>setClock(new Date()),1000);return ()=>clearInterval(id)},[])
+  const [showLegacy,setShowLegacy]=useState(false)
   const [active, setActive] = useState(role==='HR'?'Employee 360°':'MD Dashboard')
   const [collapsed, setCollapsed] = useState(false)
   const [plant, setPlant] = useState('All Demo Plants')
@@ -163,7 +165,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V5</small>
+              <small>WORKFORCE ERP V6</small>
             </div>
           )}
         </div>
@@ -248,8 +250,10 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>Fictional November 2026 records · MD dates filter daily chart only</small></div>
-          {['Security Center','Employee 360°','Payroll','MD Dashboard'].includes(active) && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
-          {active === 'MD Dashboard' ? (
+          {active === 'Security Center' && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
+          {['MD Dashboard','Employee 360°','HR Management','Attendance','Payroll','Production'].includes(active) && <V6 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
+          {active === 'MD Dashboard' && <button className="primary-button" onClick={()=>setShowLegacy(v=>!v)}>{showLegacy?"Hide":"Show"} legacy fictional visual sample</button>}
+          {active === 'MD Dashboard' && showLegacy ? (
             <>
               <div className="kpi-grid">
                 {[...metrics.map((m,i)=>({...m,value:i===0?Math.round(2480*factor).toLocaleString('en-IN')+' T':i===1?String(Math.round(240*factor)):m.value})),{label:'Tonnage per person',value:factor===0?'0 T':'10.33 T',icon:TrendingUp,color:'#34d399'}].map((item,index)=><TiltCard key={item.label} item={item} index={index}/>)} 
@@ -335,7 +339,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
               </div>
             </>
           ) : (
-            !["Security Center","Employee 360°","Payroll"].includes(active) && <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
+            !["Security Center","Employee 360°","Payroll","HR Management","Attendance","Production","MD Dashboard"].includes(active) && <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
           )}
         </motion.section>
 
