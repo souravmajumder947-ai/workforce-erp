@@ -12057,6 +12057,43 @@ def finish_login_transition():
         st.session_state["_v188_login_transition"] = False
 
 
+
+# ERP 2.0 visual layer only: no data or workflow changes.
+st.markdown("""
+<style>
+body [data-testid="stAppViewContainer"] {
+  background: radial-gradient(ellipse at 85% 0%, #16465a 0%, transparent 48%),
+              radial-gradient(ellipse at 12% 85%, #20264d 0%, transparent 48%),
+              linear-gradient(145deg,#07111f,#101e32) !important;
+}
+body [data-testid="stSidebar"] {
+  background: linear-gradient(160deg,#142c42,#091522) !important;
+  border-right:1px solid #75c8e52b !important;
+  box-shadow: 8px 0 32px #0003;
+}
+body [data-testid="stAppViewContainer"] :is(.v10-kpi,.v5-kpi-card,[data-testid="stMetric"],[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stExpander"]) {
+  background: linear-gradient(145deg,rgba(40,75,102,.78),rgba(13,28,48,.82)) !important;
+  border:1px solid rgba(142,211,241,.25) !important;
+  border-radius:18px !important;
+  box-shadow:inset 0 1px 0 #ffffff18,0 12px 28px #0004 !important;
+  backdrop-filter:blur(12px);
+  transition:box-shadow .22s ease,border-color .22s ease;
+}
+body [data-testid="stAppViewContainer"] :is(.v10-kpi,.v5-kpi-card,[data-testid="stMetric"]):hover {
+  border-color:#72d9ef80 !important;
+  box-shadow:inset 0 1px 0 #ffffff24,0 14px 32px #0005,0 0 18px #44cce31c !important;
+}
+body [data-testid="stMetricValue"] {font-variant-numeric:tabular-nums;}
+body [data-testid="stAppViewContainer"] :is([data-testid="stMetric"],.v10-kpi,.v5-kpi-card) {
+  animation:erp2-glass-in .35s ease-out both;
+}
+@keyframes erp2-glass-in {from{opacity:.65;}to{opacity:1;}}
+@media(prefers-reduced-motion:reduce){
+  body [data-testid="stAppViewContainer"] :is([data-testid="stMetric"],.v10-kpi,.v5-kpi-card,[data-testid="stVerticalBlockBorderWrapper"],[data-testid="stExpander"]){animation:none!important;transition:none!important;}
+}
+</style>
+""", unsafe_allow_html=True)
+
 if page in {"HR Workspace", "HR Salary", "HR Attendance"}:
     from erp_design import WORKSPACE_STYLE
     from hr_workspace import render_hr_workspace, render_salary_editor, render_attendance_entry
