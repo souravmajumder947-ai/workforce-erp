@@ -1,6 +1,6 @@
 
-import { useState } from 'react'
-import { motion } from 'framer-motion'
+import { useState, useEffect } from 'react'
+import { motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
 import {
   LayoutDashboard, Users, UserRound, CalendarDays,
   Wallet, Factory, HardHat, Package, Truck,
@@ -52,7 +52,44 @@ const metrics = [
     icon: Wallet, color: '#60a5fa' },
 ]
 
+function Counter({ value }: { value: string }) {
+  const reduced = useReducedMotion()
+  const [shown, setShown] = useState(value)
+  useEffect(() => {
+    const target = Number(value.replace(/[^0-9.]/g, ''))
+    const start = performance.now()
+    let id = 0
+    const tick = (now: number) => {
+      const t = reduced ? 1 : Math.min(1, (now-start)/850)
+      const n = target * (1-Math.pow(1-t,3))
+      setShown(t===1 ? value : value.replace(/[0-9][0-9,.]*/, n.toLocaleString('en-IN',{maximumFractionDigits:value.includes('.')?2:0})))
+      if(t<1) id=requestAnimationFrame(tick)
+    }
+    id=requestAnimationFrame(tick)
+    return ()=>cancelAnimationFrame(id)
+  },[value,reduced])
+  return <>{shown}</>
+}
+
+function TiltCard({item,index}: {item: typeof metrics[number],index:number}) {
+  const x=useMotionValue(0), y=useMotionValue(0)
+  const rx=useSpring(x), ry=useSpring(y)
+  const reduced=useReducedMotion()
+  return <motion.div className="glass kpi-card v2-tilt"
+    style={{rotateX:rx,rotateY:ry,transformPerspective:900}}
+    initial={{opacity:0}} animate={{opacity:1}} transition={{delay:reduced?0:index*.06}}
+    onPointerMove={e=>{if(reduced||e.pointerType==='touch')return;const b=e.currentTarget.getBoundingClientRect();x.set((.5-(e.clientY-b.top)/b.height)*12);y.set(((e.clientX-b.left)/b.width-.5)*12)}}
+    onPointerLeave={()=>{x.set(0);y.set(0)}}>
+    <div className="kpi-icon" style={{color:item.color}}><item.icon size={25}/></div>
+    <p>{item.label}</p><h2><Counter value={item.value}/></h2>
+    <span className="trend"><TrendingUp size={15}/>Fictional sample KPI</span>
+  </motion.div>
+}
+
 function App() {
+  const [clock,setClock]=useState(new Date())
+  const [fullError,setFullError]=useState('')
+  useEffect(()=>{const id=setInterval(()=>setClock(new Date()),1000);return ()=>clearInterval(id)},[])
   const [active, setActive] = useState('MD Dashboard')
   const [collapsed, setCollapsed] = useState(false)
   const [plant, setPlant] = useState('All Demo Plants')
@@ -113,6 +150,8 @@ function App() {
             Enterprise Intelligence
           </div>
 
+          <span className="ist-clock">{clock.toLocaleTimeString('en-GB',{timeZone:'Asia/Kolkata'})} IST</span>
+          <button className="icon-button" title="Toggle fullscreen" onClick={async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();setFullError('')}catch{setFullError('Fullscreen unavailable in this browser')}}}>⛶</button>
           <span className="demo-status">
             ● DEMO MODE
           </span>
@@ -126,6 +165,7 @@ function App() {
           <div className="avatar">SM</div>
         </header>
 
+        {fullError && <p role="status">{fullError}</p>}
         {notifications && (
           <div className="glass panel">
             No live notifications. Demo mode is active.
@@ -161,29 +201,12 @@ function App() {
           {active === 'MD Dashboard' ? (
             <>
               <div className="kpi-grid">
-                {metrics.map((item, index) => (
-                  <motion.div
-                    key={item.label}
-                    className="glass kpi-card"
-                    whileHover={{ y: -6, scale: 1.02 }}
-                    initial={{ opacity: 0, y: 15 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: index * 0.08 }}
-                  >
-                    <div className="kpi-icon"
-                      style={{ color: item.color }}>
-                      <item.icon size={25} />
-                    </div>
-                    <p>{item.label}</p>
-                    <h2>{item.value}</h2>
-                    <span className="trend">
-                      <TrendingUp size={15} />
-                      Fictional sample KPI
-                    </span>
-                  </motion.div>
-                ))}
+                {[...metrics.map((m,i)=>({...m,value:i===0?Math.round(2480*factor).toLocaleString('en-IN')+' T':i===1?String(Math.round(240*factor)):m.value})),{label:'Tonnage per person',value:'10.33 T',icon:TrendingUp,color:'#34d399'}].map((item,index)=><TiltCard key={item.label} item={item} index={index}/>)} 
               </div>
 
+              <div className="ring-grid">
+                {[{name:'Attendance',v:96,c:'#34d399'},{name:'Efficiency',v:92,c:'#22d3ee'},{name:'Target achievement',v:92,c:'#a78bfa'}].map(r=><div className="glass ring-card" key={r.name}><svg viewBox="0 0 100 100" role="img" aria-label={r.name+' '+r.v+' percent'}><circle cx="50" cy="50" r="39" fill="none" stroke="#ffffff18" strokeWidth="8"/><motion.circle cx="50" cy="50" r="39" fill="none" stroke={r.c} strokeWidth="8" strokeLinecap="round" transform="rotate(-90 50 50)" initial={{pathLength:0}} animate={{pathLength:r.v/100}} transition={{duration:1}}/><text x="50" y="56" textAnchor="middle" fill="#fff" fontSize="20">{r.v}%</text></svg><div><h3>{r.name}</h3><small>Company-wide sample</small></div></div>)}
+              </div>
               <div className="dashboard-grid">
                 <div className="glass panel">
                   <h3>Production Performance</h3>
@@ -243,6 +266,7 @@ function App() {
                 </div>
               </div>
 
+              <div className="glass panel"><h3>Machine-wise production</h3><p>Fictional company-wide monthly output</p><div className="table-scroll"><table className="machine-table"><thead><tr><th>Machine</th><th>Output (T)</th><th>Manpower</th></tr></thead><tbody>{[{name:'Corrugator A',output:1100,people:100},{name:'Corrugator B',output:880,people:85},{name:'Printing',output:500,people:55}].map(m=><tr key={m.name}><td>{m.name}</td><td>{m.output}</td><td>{m.people}</td></tr>)}</tbody></table></div></div>
               <div className="glass panel">
                 <h3>Quick Access</h3>
                 <div className="quick-grid">
