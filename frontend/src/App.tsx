@@ -14,6 +14,7 @@ import {
 } from 'recharts'
 import './App.css'
 import SecureWorkspace from './SecureWorkspace'
+import LoginGate from './LoginGate'
 
 const modules = [
   { name: 'MD Dashboard', icon: LayoutDashboard },
@@ -133,13 +134,14 @@ function ModuleView({page,plant,from,to}:{page:string;plant:string;from:string;t
  <div className="glass panel"><h3>{source.label} — sample records</h3><ResponsiveContainer width="100%" height={220}><AreaChart data={rows.map((r,i)=>({day:String(i+1),output:r.value}))}><XAxis dataKey="day" stroke="#94a3b8"/><YAxis stroke="#94a3b8"/><Tooltip contentStyle={{background:'#14263d'}}/><Area dataKey="output" stroke="#22d3ee" fill="#22d3ee44"/></AreaChart></ResponsiveContainer></div></div>
 }
 
-function App() {
+function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void}) {
+  const allowed=modules.filter(m=>role==='Admin'||(role==='HR'?['Employee 360°','HR Management','Attendance','Payroll','Settings'].includes(m.name):['MD Dashboard','Production','JARVIS AI','Settings'].includes(m.name)))
   const [from,setFrom]=useState('2026-11-01')
   const [to,setTo]=useState('2026-11-30')
   const [clock,setClock]=useState(new Date())
   const [fullError,setFullError]=useState('')
   useEffect(()=>{const id=setInterval(()=>setClock(new Date()),1000);return ()=>clearInterval(id)},[])
-  const [active, setActive] = useState('MD Dashboard')
+  const [active, setActive] = useState(role==='HR'?'Employee 360°':'MD Dashboard')
   const [collapsed, setCollapsed] = useState(false)
   const [plant, setPlant] = useState('All Demo Plants')
   const [jarvis, setJarvis] = useState(false)
@@ -161,13 +163,13 @@ function App() {
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V4</small>
+              <small>WORKFORCE ERP V5</small>
             </div>
           )}
         </div>
 
         <nav>
-          {modules.map(({ name, icon: Icon }) => (
+          {allowed.map(({ name, icon: Icon }) => (
             <button
               key={name}
               title={name}
@@ -208,7 +210,7 @@ function App() {
             <Bell size={21} />
           </button>
 
-          <div className="avatar">SM</div>
+          <button className="primary-button" onClick={logout}>Sign out · {role}</button>
         </header>
 
         {fullError && <p role="status">{fullError}</p>}
@@ -246,7 +248,7 @@ function App() {
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>Fictional November 2026 records · MD dates filter daily chart only</small></div>
-          {active === 'Security Center' && <SecureWorkspace/>}
+          {['Security Center','Employee 360°','Payroll','MD Dashboard'].includes(active) && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
           {active === 'MD Dashboard' ? (
             <>
               <div className="kpi-grid">
@@ -319,7 +321,7 @@ function App() {
               <div className="glass panel">
                 <h3>Quick Access</h3>
                 <div className="quick-grid">
-                  {modules.slice(1, 9).map(
+                  {allowed.filter(m=>m.name!=='MD Dashboard').slice(0,8).map(
                     ({ name, icon: Icon }) => (
                       <button className="quick-card"
                         key={name}
@@ -333,7 +335,7 @@ function App() {
               </div>
             </>
           ) : (
-            <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
+            !["Security Center","Employee 360°","Payroll"].includes(active) && <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
           )}
         </motion.section>
 
@@ -373,4 +375,4 @@ function App() {
   )
 }
 
-export default App
+export default function App(){return <LoginGate render={(token,role,logout)=><Dashboard token={token} role={role} logout={logout}/>}/>}
