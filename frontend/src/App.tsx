@@ -13,6 +13,7 @@ import {
   Tooltip, ResponsiveContainer
 } from 'recharts'
 import './App.css'
+import SecureWorkspace from './SecureWorkspace'
 
 const modules = [
   { name: 'MD Dashboard', icon: LayoutDashboard },
@@ -160,7 +161,7 @@ function App() {
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V3</small>
+              <small>WORKFORCE ERP V4</small>
             </div>
           )}
         </div>
@@ -245,6 +246,7 @@ function App() {
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>Fictional November 2026 records · MD dates filter daily chart only</small></div>
+          {active === 'Security Center' && <SecureWorkspace/>}
           {active === 'MD Dashboard' ? (
             <>
               <div className="kpi-grid">
