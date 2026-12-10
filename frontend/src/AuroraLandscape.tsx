@@ -26,7 +26,7 @@ export default function AuroraLandscape({energized,success}:{energized:boolean;s
  for(let y=horizon;y<h;y+=3){const offset=y-horizon;const source=Math.max(0,horizon-offset);const shift=Math.sin(offset*.13+phase*3)*Math.min(8,offset*.045);ctx!.globalAlpha=.58-offset/(h-horizon)*.3;ctx!.drawImage(sky,0,source,w,3,shift,y,w,3)}
  ctx!.globalAlpha=1;const shade=ctx!.createLinearGradient(0,horizon,0,h);shade.addColorStop(0,'#03111a00');shade.addColorStop(1,'#020914bb');ctx!.fillStyle=shade;ctx!.fillRect(0,horizon,w,h-horizon)
  }
- function loop(t:number){if(t-last>40){draw(t);last=t}frame=requestAnimationFrame(loop)}
+ function loop(t:number){if(!document.hidden&&t-last>1000/(Number(getComputedStyle(canvas!).getPropertyValue('--cinema-fps'))||12)){draw(t);last=t}frame=requestAnimationFrame(loop)}
  resize();draw(0);frame=requestAnimationFrame(loop);const observer=new ResizeObserver(resize);observer.observe(canvas)
  return()=>{cancelAnimationFrame(frame);observer.disconnect()}
  },[])
