@@ -169,7 +169,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V10.3</small>
+              <small>WORKFORCE ERP V10.4</small>
             </div>
           )}
         </div>
@@ -354,7 +354,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
         </motion.section>
 
         <footer>
-          Reliable ERP V10.3 · Cinematic Pro ·
+          Reliable ERP V10.4 · Cinematic Intelligence ·
           Created by Sourav Majumder
         </footer>
       </main>
