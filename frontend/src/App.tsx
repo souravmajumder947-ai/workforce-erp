@@ -15,6 +15,7 @@ import {
 import './App.css'
 import SecureWorkspace from './SecureWorkspace'
 import LoginGate from './LoginGate'
+import {CinemaSettings} from './Cinema'
 import V6 from './V6'
 import V7 from './V7'
 import Operations from './Operations'
@@ -168,7 +169,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V10</small>
+              <small>WORKFORCE ERP V10.3</small>
             </div>
           )}
         </div>
@@ -253,7 +254,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>MD production uses selected dates and plant; workforce is current</small></div>
-          {active === 'Settings' && <AuroraSettings/>}
+          {active === 'Settings' && <><AuroraSettings/><CinemaSettings/></>}
           {active === 'Security Center' && <Operations kind="activity" token={token}/>}
           {active === 'Security Center' && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
           {role==='Admin'&&active==='Production'&&<Operations kind="machines" token={token}/>}
@@ -353,7 +354,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
         </motion.section>
 
         <footer>
-          Reliable ERP V10 · Aurora Premium ·
+          Reliable ERP V10.3 · Cinematic Pro ·
           Created by Sourav Majumder
         </footer>
       </main>
