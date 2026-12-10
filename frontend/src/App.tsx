@@ -137,6 +137,7 @@ function ModuleView({page,plant,from,to}:{page:string;plant:string;from:string;t
  <div className="glass panel"><h3>{source.label} — sample records</h3><ResponsiveContainer width="100%" height={220}><AreaChart data={rows.map((r,i)=>({day:String(i+1),output:r.value}))}><XAxis dataKey="day" stroke="#94a3b8"/><YAxis stroke="#94a3b8"/><Tooltip contentStyle={{background:'#14263d'}}/><Area dataKey="output" stroke="#22d3ee" fill="#22d3ee44"/></AreaChart></ResponsiveContainer></div></div>
 }
 
+function AuroraSettings(){const [theme,setTheme]=useState(()=>localStorage.getItem('erp-aurora-theme')||'aurora');const [motionEnabled,setMotionEnabled]=useState(()=>localStorage.getItem('erp-aurora-motion')!=='off');useEffect(()=>{document.documentElement.dataset.auroraTheme=theme;document.documentElement.dataset.auroraMotion=motionEnabled?'on':'off';localStorage.setItem('erp-aurora-theme',theme);localStorage.setItem('erp-aurora-motion',motionEnabled?'on':'off')},[theme,motionEnabled]);return <div className="glass panel aurora-settings"><h2>Appearance & motion</h2><label>Theme <select value={theme} onChange={e=>setTheme(e.target.value)}><option value="aurora">Aurora emerald</option><option value="ocean">Ocean blue</option><option value="violet">Midnight violet</option></select></label><label><input type="checkbox" checked={motionEnabled} onChange={e=>setMotionEnabled(e.target.checked)}/> Enable decorative CSS animations</label><p>Preferences are stored on this browser only. System reduced-motion preferences also apply to scenery.</p></div>}
 function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void}) {
   const allowed=modules.filter(m=>!['Reel & RM Stock','Store & Dispatch','Internal Audit'].includes(m.name)).filter(m=>role==='Admin'||(role==='HR'?['Employee 360°','HR Management','Attendance','Payroll','Settings'].includes(m.name):['MD Dashboard','Production','JARVIS AI','Settings'].includes(m.name)))
   const [from,setFrom]=useState('2026-11-01')
@@ -167,7 +168,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V9</small>
+              <small>WORKFORCE ERP V10</small>
             </div>
           )}
         </div>
@@ -180,7 +181,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
               className={`nav-item ${active === name ? 'active' : ''}`}
               onClick={() => {
                 setActive(name)
-                if (name === 'JARVIS AI') setJarvis(true)
+                if (name === 'JARVIS AI') setJarvis(false)
               }}
             >
               <Icon size={20} />
@@ -252,6 +253,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>MD production uses selected dates and plant; workforce is current</small></div>
+          {active === 'Settings' && <AuroraSettings/>}
           {active === 'Security Center' && <Operations kind="activity" token={token}/>}
           {active === 'Security Center' && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
           {role==='Admin'&&active==='Production'&&<Operations kind="machines" token={token}/>}
@@ -346,17 +348,17 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
               </div>
             </>
           ) : (
-            !["Security Center","Employee 360°","Payroll","HR Management","Attendance","Production","MD Dashboard","Reports Center","JARVIS AI","Contractors","Reel & RM Stock","Store & Dispatch","Internal Audit"].includes(active) && <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
+            !["Security Center","Employee 360°","Payroll","HR Management","Attendance","Production","MD Dashboard","Reports Center","JARVIS AI","Contractors","Reel & RM Stock","Store & Dispatch","Internal Audit","Settings"].includes(active) && <ModuleView key={active} page={active} plant={plant} from={from} to={to}/>
           )}
         </motion.section>
 
         <footer>
-          Reliable ERP 2.0 · Design Preview ·
+          Reliable ERP V10 · Aurora Premium ·
           Created by Sourav Majumder
         </footer>
       </main>
 
-      {jarvis && (
+      {jarvis && role!=='HR' && (
         <motion.div className="jarvis-panel glass"
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}>
@@ -368,22 +370,20 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
               <X size={20} />
             </button>
           </div>
-          <p>Welcome, Sourav.</p>
-          <p>This is your AI assistant design preview.
-            Live AI integration is not enabled yet.</p>
+          <V7 page="JARVIS AI" token={token} role={role} from={from} to={to} plant={plant}/>
         </motion.div>
       )}
 
-      <motion.button
+      {role!=='HR'&&<motion.button
         className="jarvis-button"
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
         onClick={() => setJarvis(!jarvis)}
         aria-label="Open JARVIS">
         <Sparkles size={27} />
-      </motion.button>
+      </motion.button>}
     </div>
   )
 }
 
-export default function App(){return <LoginGate render={(token,role,logout)=><Dashboard token={token} role={role} logout={logout}/>}/>}
+export default function App(){useEffect(()=>{document.documentElement.dataset.auroraTheme=localStorage.getItem('erp-aurora-theme')||'aurora';document.documentElement.dataset.auroraMotion=localStorage.getItem('erp-aurora-motion')||'on'},[]);return <LoginGate render={(token,role,logout)=><Dashboard token={token} role={role} logout={logout}/>}/>}
