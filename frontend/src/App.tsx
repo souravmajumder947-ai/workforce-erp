@@ -166,7 +166,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V7</small>
+              <small>WORKFORCE ERP V8</small>
             </div>
           )}
         </div>
@@ -253,7 +253,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>MD production uses selected dates and plant; workforce is current</small></div>
           {active === 'Security Center' && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
           {['HR Management','Attendance','Production'].includes(active) && <V6 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
-          {['MD Dashboard','Employee 360°','Payroll','Reports Center','JARVIS AI'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
+          {['MD Dashboard','Employee 360°','Payroll','Reports Center','JARVIS AI','Security Center'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
           {active === 'MD Dashboard' && <button className="primary-button" onClick={()=>setShowLegacy(v=>!v)}>{showLegacy?"Hide":"Show"} legacy fictional visual sample</button>}
           {active === 'MD Dashboard' && showLegacy ? (
             <>
