@@ -51,3 +51,26 @@
 @keyframes portal-reflect{0%,100%{opacity:.6}40%{opacity:1;filter:brightness(1.8)}}
 @keyframes portal-reveal{0%{opacity:0;transform:translateY(12px) scale(.96)}35%,85%{opacity:1;transform:none}100%{opacity:.8}}
 @media(max-width:800px){.v5-login.aurora-portal{display:grid;grid-template-columns:minmax(0,390px);padding:80px 20px}}
+
+/* Aurora Ultra */
+.ultra-landscape{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;background:#071321}
+.v5-login.ultra-portal{grid-template-columns:minmax(0,410px)}
+.ultra-portal .v5-form{padding:34px;gap:17px;border-radius:24px;background:linear-gradient(155deg,#213c4d99,#071321d9);border:1px solid #c6f7ff55;box-shadow:0 24px 80px #0008,inset 0 1px 0 #fff4;backdrop-filter:blur(16px)}
+.ultra-portal .v5-form h2{font-size:1.65rem;letter-spacing:-.035em;margin:0}
+.ultra-portal .v5-form input,.ultra-portal .v5-form select{min-height:44px;border-radius:12px}
+.ultra-portal .portal-password:focus-within{filter:drop-shadow(0 0 8px #64f9dc40)}
+.ultra-submit{min-height:46px;position:relative;overflow:hidden;border-radius:12px}
+.ultra-submit:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,#fff4 50%,transparent 70%);transform:translateX(-100%);pointer-events:none}
+.portal-busy .ultra-submit:after{animation:ultra-sweep 1s infinite}
+@keyframes ultra-sweep{to{transform:translateX(100%)}}
+.ultra-portal.portal-success .portal-welcome{animation:ultra-welcome 2.8s ease both}
+.ultra-orbit{width:64px;height:64px;margin:0 auto 24px;border-radius:50%;border:2px solid #a7f3d0;box-shadow:0 0 30px #34d39988,inset 0 0 24px #34d39955;animation:ultra-pulse 1.5s ease infinite alternate}
+@keyframes ultra-pulse{to{transform:scale(1.15);box-shadow:0 0 55px #34d39999}}
+@keyframes ultra-welcome{0%{opacity:0;transform:scale(.94)}25%,75%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(1.04)}}
+.ultra-dashboard-entry{animation:ultra-dashboard-in .65s cubic-bezier(.2,.7,.2,1) both}
+@keyframes ultra-dashboard-in{from{opacity:0;filter:brightness(.7)}to{opacity:1;filter:brightness(1)}}
+.erp-shell .panel,.erp-shell .kpi-card{border-radius:20px;background:linear-gradient(135deg,#213b50c9,#0d1b2ee8);box-shadow:0 14px 35px #0003,inset 0 1px 0 #ffffff18}
+.erp-shell .nav-item.active{box-shadow:inset 3px 0 0 var(--aurora-a),0 0 16px #22d3ee15}
+.erp-shell .machine-table th{letter-spacing:.035em}.erp-shell .machine-table tbody tr:hover{background:#ffffff08}
+.erp-shell .primary-button:disabled{opacity:.38!important;cursor:not-allowed;filter:grayscale(.8);box-shadow:none!important}
+@media(prefers-reduced-motion:reduce){.ultra-dashboard-entry,.ultra-orbit,.ultra-portal.portal-success .portal-welcome,.portal-busy .ultra-submit:after{animation:none}}
