@@ -138,7 +138,7 @@ function ModuleView({page,plant,from,to}:{page:string;plant:string;from:string;t
 }
 
 function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void}) {
-  const allowed=modules.filter(m=>role==='Admin'||(role==='HR'?['Employee 360°','HR Management','Attendance','Payroll','Settings'].includes(m.name):['MD Dashboard','Production','JARVIS AI','Settings'].includes(m.name)))
+  const allowed=modules.filter(m=>!['Reel & RM Stock','Store & Dispatch','Internal Audit'].includes(m.name)).filter(m=>role==='Admin'||(role==='HR'?['Employee 360°','HR Management','Attendance','Payroll','Settings'].includes(m.name):['MD Dashboard','Production','JARVIS AI','Settings'].includes(m.name)))
   const [from,setFrom]=useState('2026-11-01')
   const [to,setTo]=useState('2026-11-30')
   const [clock,setClock]=useState(new Date())
