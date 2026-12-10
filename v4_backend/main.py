@@ -1,6 +1,7 @@
 """Local-only fictional ERP API. No database connections."""
 import os, secrets, time, hmac, hashlib
 from demo_v6 import install, audit, db, rows
+from demo_v7 import install_v7
 from datetime import datetime, timezone
 from threading import RLock
 from fastapi import FastAPI, HTTPException, Depends, Request
@@ -8,7 +9,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app=FastAPI(title="ERP V5 fictional API")
+app=FastAPI(title="ERP V7 fictional API")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5174","http://localhost:5173","http://127.0.0.1:5174","http://127.0.0.1:5173"],allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"])
 roles={"admin":"Admin","hr":"HR","md":"Management"}
 passwords={}
@@ -49,9 +50,9 @@ def identity(auth:HTTPAuthorizationCredentials|None=Depends(bearer)):
     if not session or session[1]<=time.monotonic(): raise HTTPException(401,"Sign in required")
     return token,session[0]
 def permit(*allowed):
-    def check(identity_value=Depends(identity)):
+    def check(request:Request, identity_value=Depends(identity)):
         if identity_value[1] not in allowed: raise HTTPException(403,"Role not permitted")
-        log(identity_value[1],"Access protected endpoint")
+        log(identity_value[1],request.method+" "+request.url.path)
         return identity_value
     return check
 @app.post("/logout")
@@ -79,3 +80,5 @@ def audit_activity(user=Depends(permit("admin"))):
     with db() as c:return rows(c,'SELECT * FROM audit ORDER BY rowid DESC LIMIT 500')
 
 install(app,permit)
+
+install_v7(app,permit)
