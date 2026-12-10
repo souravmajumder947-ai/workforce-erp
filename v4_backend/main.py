@@ -2,6 +2,7 @@
 import os, secrets, time, hmac, hashlib
 from demo_v6 import install, audit, db, rows
 from demo_v7 import install_v7
+from demo_v8 import install_v8
 from datetime import datetime, timezone
 from threading import RLock
 from fastapi import FastAPI, HTTPException, Depends, Request
@@ -9,7 +10,7 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
-app=FastAPI(title="ERP V7 fictional API")
+app=FastAPI(title="ERP V8 fictional API")
 app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5174","http://localhost:5173","http://127.0.0.1:5174","http://127.0.0.1:5173"],allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"])
 roles={"admin":"Admin","hr":"HR","md":"Management"}
 passwords={}
@@ -82,3 +83,5 @@ def audit_activity(user=Depends(permit("admin"))):
 install(app,permit)
 
 install_v7(app,permit)
+
+install_v8(app,permit)
