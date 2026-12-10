@@ -1,0 +1,32 @@
+/* V10 Aurora: original CSS scenery, no remote assets */
+:root{--aurora-a:#38f5c2;--aurora-b:#7168ff;--aurora-bg:#071323}
+:root[data-aurora-theme="ocean"]{--aurora-a:#22d3ee;--aurora-b:#2563eb;--aurora-bg:#061b30}
+:root[data-aurora-theme="violet"]{--aurora-a:#d8b4fe;--aurora-b:#7c3aed;--aurora-bg:#170d2c}
+.aurora-scene{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:0;background:radial-gradient(ellipse at 50% 30%,#183650,transparent 65%),var(--aurora-bg)}
+.aurora-scene:before{content:"";position:absolute;inset:0;background-image:radial-gradient(circle,#fff9 1px,transparent 1.6px),radial-gradient(circle,#fff6 1px,transparent 1.5px);background-size:91px 83px,137px 113px;background-position:13px 23px,49px 9px;opacity:.55}
+.aurora-ribbon{position:absolute;width:125%;height:46%;left:-12%;top:4%;border-radius:45%;background:repeating-linear-gradient(100deg,transparent 0 3%,#ffffff16 4%,transparent 6%),linear-gradient(155deg,transparent 18%,var(--aurora-a) 40%,transparent 52%,var(--aurora-b) 66%,transparent 79%);filter:blur(24px);opacity:.65;transform:rotate(-12deg);animation:aurora-drift 12s ease-in-out infinite alternate}
+.aurora-ribbon.second{top:17%;opacity:.35;animation-direction:alternate-reverse;animation-duration:17s}
+.aurora-mountains{position:absolute;inset:39% 0 23%;background:linear-gradient(145deg,#34536b,#071321 68%);clip-path:polygon(0 62%,9% 35%,17% 56%,29% 8%,41% 59%,53% 24%,66% 64%,79% 12%,91% 53%,100% 29%,100% 100%,0 100%)}
+.aurora-lake{position:absolute;inset:77% 0 0;background:repeating-linear-gradient(0deg,transparent 0 9px,#b9eaff0b 10px 11px),radial-gradient(ellipse at 45% 0,var(--aurora-a),transparent 58%),linear-gradient(#112a40,#040b16);opacity:.6;animation:lake-shimmer 8s ease-in-out infinite alternate}
+@keyframes aurora-drift{to{transform:translate(5%,9%) rotate(5deg) scale(1.12);opacity:.45}}
+@keyframes lake-shimmer{to{opacity:.35;transform:scaleX(1.08)}}
+.v5-login.aurora-login{position:relative;isolation:isolate;min-height:100vh;background:transparent;align-items:center}
+.aurora-login>.glass{position:relative;z-index:1;background:linear-gradient(145deg,#18324c99,#081626b8);backdrop-filter:blur(20px);border:1px solid #b9eaff40;box-shadow:0 25px 80px #0008,inset 0 1px 0 #fff3;border-radius:28px}
+.aurora-login .v5-hero h1{font-size:clamp(2.5rem,5vw,5rem);letter-spacing:-.055em;line-height:1.08}
+.aurora-login .primary-button,.erp-shell .primary-button{background:linear-gradient(115deg,#176d88,#5149b9);box-shadow:0 5px 22px #22d3ee20}
+.erp-shell{background:radial-gradient(ellipse at 75% 0%,color-mix(in srgb,var(--aurora-a) 12%,transparent),transparent 55%),var(--aurora-bg)}
+.erp-shell .glass{background:linear-gradient(145deg,#20374cbd,#101d30d9);border-color:#a8d9ff26;box-shadow:0 12px 30px #0002,inset 0 1px 0 #ffffff12}
+.erp-shell .kpi-card{transition:transform .25s,box-shadow .25s;transform-style:preserve-3d}
+.erp-shell .kpi-card:hover{transform:perspective(800px) rotateX(3deg) rotateY(-3deg) translateY(-4px);box-shadow:0 18px 45px #0005,0 0 24px color-mix(in srgb,var(--aurora-a) 18%,transparent)}
+.erp-shell .nav-item{transition:background .2s,transform .2s}.erp-shell .nav-item:hover{transform:translateX(3px)}
+.aurora-settings{display:grid;gap:18px}.aurora-settings label{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.aurora-welcome{position:fixed;inset:0;z-index:10000;display:grid;place-content:center;text-align:center;background:#071323;animation:aurora-enter .5s ease both}
+@keyframes aurora-enter{from{opacity:0;transform:scale(.98)}to{opacity:1;transform:scale(1)}}
+.aurora-welcome h1{font-size:clamp(2rem,6vw,5rem);color:#a7f3d0}
+.aurora-profile-facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0}
+.aurora-profile-facts>div{padding:16px;border:1px solid #ffffff20;border-radius:14px;background:#ffffff08}
+.aurora-profile-facts strong{display:block;margin-top:8px}
+:root[data-aurora-motion="off"] *, :root[data-aurora-motion="off"] *:before,:root[data-aurora-motion="off"] *:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+:root[data-aurora-motion="off"] .kpi-card:hover{transform:none}
+@media(prefers-reduced-motion:reduce){.aurora-ribbon,.aurora-lake,.aurora-welcome{animation:none}.erp-shell .kpi-card:hover{transform:none}}
+@media(max-width:800px){.v5-login.aurora-login{display:flex;flex-direction:column;padding:24px;gap:20px}.aurora-login>.glass{width:100%;box-sizing:border-box}}
