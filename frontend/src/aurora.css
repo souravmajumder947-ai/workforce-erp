@@ -95,3 +95,13 @@
 .aurora-settings input[type=range]{max-width:280px;width:100%}
 .aurora-settings input[type=file]{max-width:100%}
 @media(prefers-reduced-motion:reduce){.cinema-background>video,.cinema-background>img{transition:none!important;transform:none!important}}
+
+/* V10.4 Cinematic Intelligence */
+.cinema-library-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px;border:1px solid #ffffff25;border-radius:12px}.cinema-library-row span{flex:1;overflow-wrap:anywhere;min-width:120px}
+.cinema-clock{position:absolute;right:30px;top:28px;z-index:3;text-align:right;color:#fff;text-shadow:0 2px 12px #000,0 1px 4px #000}.cinema-clock strong{font-size:1.3rem;display:block;font-variant-numeric:tabular-nums}.cinema-clock small{display:block;margin-top:4px}
+.cinema-fullscreen{position:absolute;right:30px;bottom:24px;z-index:3;background:#071323aa;color:#fff;border:1px solid #ffffff50;border-radius:10px;padding:10px 16px;cursor:pointer}.cinema-full-error{position:absolute;right:30px;bottom:72px;color:white;z-index:3}
+.ultra-portal .portal-password input{padding-right:65px}.cinema-password-toggle{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:transparent;border:0;color:#bce9f7;cursor:pointer;padding:6px}
+.ultra-portal .v5-form{border-color:#d8f4ff66;box-shadow:0 24px 70px #0007,inset 0 1px 0 #ffffff55}
+.cinema-background>video,.cinema-background>img{animation:cinema-media-in .55s ease both}@keyframes cinema-media-in{from{opacity:.35}to{opacity:1}}
+@media(max-width:600px){.cinema-clock{top:65px;right:20px}.cinema-clock strong{font-size:1rem}.cinema-fullscreen{right:15px;bottom:12px}.v5-login.ultra-portal{padding-top:120px}}
+@media(prefers-reduced-motion:reduce){.cinema-background>video,.cinema-background>img{animation:none}}
