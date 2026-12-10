@@ -30,3 +30,24 @@
 :root[data-aurora-motion="off"] .kpi-card:hover{transform:none}
 @media(prefers-reduced-motion:reduce){.aurora-ribbon,.aurora-lake,.aurora-welcome{animation:none}.erp-shell .kpi-card:hover{transform:none}}
 @media(max-width:800px){.v5-login.aurora-login{display:flex;flex-direction:column;padding:24px;gap:20px}.aurora-login>.glass{width:100%;box-sizing:border-box}}
+
+/* V10.1 portal choreography */
+.v5-login.aurora-portal{display:grid;grid-template-columns:minmax(0,390px);justify-content:center;align-content:center;padding:70px 20px;box-sizing:border-box;min-height:100dvh}
+.aurora-portal .v5-form{width:100%;box-sizing:border-box;padding:32px;display:grid;gap:14px;background:linear-gradient(150deg,#193a4caa,#071522dd);box-shadow:0 30px 90px #0009,0 0 40px #49fbd31c;transition:box-shadow .5s}
+.portal-brand{position:absolute;top:28px;left:32px;color:#e0f7ff;font-weight:800;letter-spacing:.18em;z-index:2}.portal-brand small{display:block;font-size:10px;letter-spacing:.12em;margin-top:5px}
+.portal-password{position:relative}.portal-password input{width:100%;box-sizing:border-box;letter-spacing:.22em}.portal-password-glow{position:absolute;bottom:0;left:5%;width:90%;height:2px;background:linear-gradient(90deg,transparent,var(--aurora-a),var(--aurora-b),transparent);opacity:0;transition:opacity .4s;pointer-events:none}
+.portal-typing .portal-password-glow,.portal-password:focus-within .portal-password-glow{opacity:1;box-shadow:0 0 18px var(--aurora-a)}
+.portal-typing .v5-form{box-shadow:0 30px 90px #0009,0 0 55px #49fbd34a}
+.aurora-portal .aurora-ribbon{height:53%;background:repeating-linear-gradient(91deg,transparent 0 2%,#b8ffed45 3%,transparent 5%),linear-gradient(180deg,transparent 0%,var(--aurora-b) 25%,var(--aurora-a) 65%,transparent 95%);mask-image:radial-gradient(ellipse at center,#000 20%,transparent 75%);filter:blur(9px);transition:filter .6s,opacity .6s}
+.portal-typing .aurora-ribbon{filter:blur(6px) brightness(1.35)}
+.aurora-portal .aurora-mountains{inset:43% 0 30%;background:linear-gradient(155deg,#7993a8,#152c40 40%,#050e19 80%)}
+.aurora-portal .aurora-lake{inset:70% 0 0;background:repeating-linear-gradient(0deg,transparent 0 5px,#b9eaff12 6px 7px),radial-gradient(ellipse at 30% 0,var(--aurora-a),transparent 55%),radial-gradient(ellipse at 80% 0,var(--aurora-b),transparent 65%),#071321}
+.portal-busy .v5-form{box-shadow:0 0 45px #67e8f955}
+.portal-success .aurora-ribbon{animation:portal-flare 2.2s ease both;filter:blur(10px) brightness(2)}
+.portal-success .aurora-lake{animation:portal-reflect 2.2s ease both}
+.portal-welcome{position:relative;z-index:2;text-align:center;animation:portal-reveal 2.2s ease both;color:#fff;text-shadow:0 0 25px #67e8f9}
+.portal-welcome h1{font-size:clamp(2rem,5vw,4rem);margin:0 0 12px}
+@keyframes portal-flare{0%{opacity:.6;transform:scale(1)}35%{opacity:1;transform:scale(1.7) translateY(10%);filter:blur(15px) brightness(3)}100%{opacity:.7;transform:scale(1.2)}}
+@keyframes portal-reflect{0%,100%{opacity:.6}40%{opacity:1;filter:brightness(1.8)}}
+@keyframes portal-reveal{0%{opacity:0;transform:translateY(12px) scale(.96)}35%,85%{opacity:1;transform:none}100%{opacity:.8}}
+@media(max-width:800px){.v5-login.aurora-portal{display:grid;grid-template-columns:minmax(0,390px);padding:80px 20px}}
