@@ -74,3 +74,24 @@
 .erp-shell .machine-table th{letter-spacing:.035em}.erp-shell .machine-table tbody tr:hover{background:#ffffff08}
 .erp-shell .primary-button:disabled{opacity:.38!important;cursor:not-allowed;filter:grayscale(.8);box-shadow:none!important}
 @media(prefers-reduced-motion:reduce){.ultra-dashboard-entry,.ultra-orbit,.ultra-portal.portal-success .portal-welcome,.portal-busy .ultra-submit:after{animation:none}}
+
+/* V10.3 local media backgrounds */
+.cinema-background{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none;background:#071323}
+.cinema-background>video,.cinema-background>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.2s ease;max-height:none}
+.cinema-background>video,.cinema-background>img{image-rendering:auto}
+.cinema-background:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#02081722,#02081744);pointer-events:none}
+.cinema-still{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,#176b69,transparent 60%),linear-gradient(140deg,#091323,#182746)}
+.cinema-ocean .cinema-still{background:linear-gradient(150deg,#0c4a6e,#071323)}
+.cinema-violet .cinema-still,.cinema-space .cinema-still{background:linear-gradient(150deg,#312e81,#080d20)}
+.cinema-corporate .cinema-still{background:linear-gradient(150deg,#334155,#0f172a)}
+.cinema-nature .cinema-still{background:linear-gradient(150deg,#14532d,#071323)}
+.cinema-space{--aurora-a:#93c5fd;--aurora-b:#a78bfa}
+.cinema-corporate{--aurora-a:#94a3b8;--aurora-b:#2563eb}
+.cinema-nature{--aurora-a:#86efac;--aurora-b:#0f766e}
+.ultra-portal .v5-form{background:linear-gradient(145deg,rgba(25,49,65,var(--cinema-glass,.75)),rgba(7,19,33,var(--cinema-glass,.75)))}
+.portal-typing .cinema-background:not(.cinema-static)>video,.portal-typing .cinema-background:not(.cinema-static)>img{transform:scale(1.035)}
+.portal-success .cinema-background:not(.cinema-static)>video,.portal-success .cinema-background:not(.cinema-static)>img{transform:scale(1.09)}
+.ultra-portal.portal-success .portal-welcome{animation-duration:var(--cinema-duration,2800ms)}
+.aurora-settings input[type=range]{max-width:280px;width:100%}
+.aurora-settings input[type=file]{max-width:100%}
+@media(prefers-reduced-motion:reduce){.cinema-background>video,.cinema-background>img{transition:none!important;transform:none!important}}
