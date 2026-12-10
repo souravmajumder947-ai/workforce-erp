@@ -554,3 +554,6 @@ footer {
 @media(max-width:650px){.module-view .kpi-grid{grid-template-columns:1fr}.filter-v3{align-items:flex-start}.module-toolbar>*{max-width:100%}}
 
 .v5-login{min-height:100vh;display:grid;grid-template-columns:1.2fr 1fr;align-items:center;gap:32px;padding:6vw;background:radial-gradient(ellipse at 20% 20%,#235575,transparent 55%),#081322}.v5-hero,.v5-form{padding:clamp(24px,4vw,60px)}.v5-hero h1{font-size:clamp(32px,5vw,72px);line-height:1.1;margin:24px 0}.v5-form{display:grid;gap:20px}.v5-form label{display:grid;gap:8px}.v5-form input,.v5-form select{padding:14px;background:#10283e;color:#fff;border:1px solid #75c8e544;border-radius:12px}.v5-form p,.v5-hero p{color:#a5b9ce}@media(max-width:800px){.v5-login{grid-template-columns:1fr}}
+
+.primary-button:disabled { opacity: .38 !important; cursor: not-allowed !important; filter: grayscale(.8); box-shadow: none !important; }
+.module-view .table-scroll { overflow-x: auto; }
