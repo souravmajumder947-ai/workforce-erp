@@ -51,6 +51,8 @@ def install_v7(app,permit):
         days(p.month)
         with db() as c:
             c.execute("BEGIN IMMEDIATE")
+            if c.execute("SELECT 1 FROM sqlite_master WHERE name='payroll_control'").fetchone() and c.execute("SELECT 1 FROM payroll_control WHERE month=? AND status!='Draft'",(p.month,)).fetchone():raise HTTPException(409,"Payroll is not editable")
+            raise HTTPException(409,"Use V8 payroll generation")
             employees=rows(c,"SELECT e.*,a.paid_days,a.ot_days FROM employee e LEFT JOIN attendance a ON e.id=a.id AND a.month=? WHERE e.active=1 ORDER BY e.id",(p.month,))
             missing=[e["id"] for e in employees if e["paid_days"] is None]
             if missing:raise HTTPException(422,"Missing approved attendance: "+", ".join(missing))
