@@ -154,3 +154,16 @@
 @keyframes reality-wave{0%{opacity:0;transform:translateX(-100%)}35%{opacity:.85}100%{opacity:0;transform:translateX(100%)}}
 @keyframes reality-welcome{0%{opacity:0;transform:translateY(12px)}25%,85%{opacity:1;transform:none}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){.reactive-light>div{transition:none!important;animation:none!important}}
+
+/* V10.7 GPU scene and glass finish */
+.ultimate-scene{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+.ultimate-scene.ultimate-unavailable{display:none}
+.ultimate-portal:has(.ultimate-scene:not(.ultimate-unavailable)) .reactive-light .reality-sky,.ultimate-portal:has(.ultimate-scene:not(.ultimate-unavailable)) .reactive-light .reality-reflection,.ultimate-portal:has(.ultimate-scene:not(.ultimate-unavailable)) .reactive-light .reality-wave{display:none}
+.ultimate-portal .v5-form{z-index:2;border:1px solid #d7f5ff80;box-shadow:0 24px 80px #0008,inset 0 1px 2px #ffffff65,inset 0 -1px 2px #8ee9ff35;backdrop-filter:blur(14px) saturate(1.25)}
+.ultimate-portal .portal-welcome{width:min(90vw,1000px);justify-self:center;z-index:3}
+.ultimate-portal .portal-welcome h1{font-size:clamp(2rem,5.5vw,5rem);letter-spacing:-.055em;line-height:1.12;overflow-wrap:anywhere;text-wrap:balance}
+.ultimate-portal.reactive-enabled.reactive-invalid .v5-form{animation:ultimate-error .4s ease}
+@keyframes ultimate-error{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{animation:ultimate-disperse 1.5s ease both}
+@keyframes ultimate-disperse{0%{opacity:1;filter:none}40%{opacity:.7;filter:blur(2px);clip-path:inset(0)}100%{opacity:0;filter:blur(10px);clip-path:inset(48% 0);transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.ultimate-scene{display:none}.ultimate-portal .v5-form{animation:none!important}}
