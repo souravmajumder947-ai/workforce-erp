@@ -187,3 +187,9 @@
 .ultimate-real .reactive-particles{opacity:.35}
 .ultimate-real.portal-typing .cinema-background>video,.ultimate-real.portal-typing .cinema-background>img{transform:none}
 .ultimate-real.portal-success .cinema-background>video,.ultimate-real.portal-success .cinema-background>img{transform:none}
+
+/* V10.7.3 spatial dissolution: mask is driven by the particle engine */
+.ultimate-portal.reactive-enabled.reactive-forming .v5-form,.ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{animation:none!important;transform:none;filter:none}
+.ultimate-portal.reactive-enabled.reactive-forming .v5-form{transition:none}
+.ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{pointer-events:none}
+.ultimate-portal .reactive-particles{opacity:.8}
