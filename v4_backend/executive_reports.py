@@ -3,10 +3,12 @@ import io
 from collections import defaultdict
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
-from openpyxl.chart import BarChart, Reference
+from openpyxl.chart import BarChart, Reference, DoughnutChart
+from openpyxl.formatting.rule import ColorScaleRule
+from openpyxl.worksheet.properties import PageSetupProperties
 from openpyxl.utils import get_column_letter
 from fastapi.responses import StreamingResponse
-from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak
+from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, PageBreak, KeepTogether
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
@@ -28,6 +30,15 @@ def sections(d):
       ("Calculation Notes",["Note"],[[x] for x in NOTES])]
 def label(x):
     return {"tons":"Production (T)","headcount":"Current active workforce","gross":"Approved gross payroll (INR)","net":"Net payroll (INR)","ot":"Overtime (INR)","earned":"Earned salary (INR)","fixed":"Fixed allowances (INR)","deductions":"Deductions (INR)"}.get(x,x.replace("_"," ").title()) if isinstance(x,str) else x
+def indian(v):
+    if v is None:return "Unavailable"
+    sign="-" if v<0 else ""
+    whole,decimal=f"{abs(v):.2f}".split(".")
+    tail=whole[-3:];head=whole[:-3]
+    while head:
+        tail=head[-2:]+","+tail;head=head[:-2]
+    return sign+tail+"."+decimal
+
 def xlsx(d):
     w=Workbook();w.remove(w.active)
     for title,headers,data in sections(d):
@@ -48,23 +59,60 @@ def xlsx(d):
             for i in range(4,s.max_row+1):s.row_dimensions[i].height=32
         s.freeze_panes="A4";s.auto_filter.ref=f"A3:{get_column_letter(len(headers))}{s.max_row}"
         s.sheet_view.showGridLines=False;s.print_options.horizontalCentered=True
+        s.sheet_properties.pageSetUpPr=PageSetupProperties(fitToPage=True)
+        s.page_setup.orientation="landscape" if title=="Machine Performance" else "portrait"
+        s.page_setup.paperSize=s.PAPERSIZE_A4;s.page_setup.fitToWidth=1;s.page_setup.fitToHeight=0
+        s.print_title_rows="1:3";s.print_area=f"A1:{get_column_letter(len(headers))}{s.max_row}"
+        s.oddFooter.center.text="Reliable | Fictional test";s.oddFooter.right.text="Page &P"
+        s.row_dimensions[3].height=30
+        if title=="Machine Performance" and data:
+            s.conditional_formatting.add(f"F4:F{s.max_row}",ColorScaleRule(start_type="num",start_value=0,start_color="F8D7DA",mid_type="num",mid_value=80,mid_color="FFF0C2",end_type="num",end_value=100,end_color="BCE4D3"))
+        if title in ("Payroll Summary","Executive Dashboard","Cost Intelligence"):
+            for row in s.iter_rows(min_row=4):
+                if isinstance(row[1].value,(int,float)) and ("INR" in str(row[0].value).upper() or title=="Payroll Summary"):
+                    row[1].number_format='"INR " #,##0.00'
+        if title=="Executive Dashboard":
+            for i in range(4,s.max_row+1):
+                s.row_dimensions[i].height=30;s.cell(i,2).font=Font(size=15,bold=True,color="153B59")
+        if title=="Payroll Summary" and all(d[k] is not None and d[k]>=0 for k in ("earned","ot","fixed")) and d["gross"]>0:
+            chart=DoughnutChart();chart.title="Gross payroll composition";chart.add_data(Reference(s,min_col=2,min_row=4,max_row=6));chart.set_categories(Reference(s,min_col=1,min_row=4,max_row=6));s.add_chart(chart,"D4");s.print_area="A1:K20"
         if title=="Production Analysis" and data:
-            chart=BarChart();chart.title="Recorded plant production (T)";chart.add_data(Reference(s,min_col=2,min_row=3,max_row=s.max_row),titles_from_data=True);chart.set_categories(Reference(s,min_col=1,min_row=4,max_row=s.max_row));s.add_chart(chart,"F4")
+            chart=BarChart();chart.title="Recorded plant production (T)";chart.add_data(Reference(s,min_col=2,min_row=3,max_row=s.max_row),titles_from_data=True);chart.set_categories(Reference(s,min_col=1,min_row=4,max_row=s.max_row));s.add_chart(chart,"F4");s.print_area=f"A1:M{max(s.max_row,20)}"
     b=io.BytesIO();w.save(b);b.seek(0);return StreamingResponse(b,media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
 def pdf(d):
-    b=io.BytesIO();styles=getSampleStyleSheet();story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("Executive report | FICTIONAL TEST",styles["Heading2"]),Paragraph(escape(f'{d["start"]} to {d["end"]} | {d["site"]}'),styles["Normal"]),Spacer(1,12)]
+    b=io.BytesIO();styles=getSampleStyleSheet()
+    styles["Normal"].fontSize=9;styles["Normal"].leading=11
+    styles["Heading2"].fontSize=12;styles["Heading2"].leading=15;styles["Heading2"].spaceBefore=8;styles["Heading2"].spaceAfter=5
+    story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("Executive report | FICTIONAL TEST",styles["Heading2"]),Paragraph(escape(f'{d["start"]} to {d["end"]} | {d["site"]}'),styles["Normal"]),Spacer(1,12)]
+    kpis=[("Production (T)",indian(d["tons"])),("Active workforce",str(d["headcount"])),("Gross payroll (INR)",indian(d["gross"])),("Net payroll (INR)",indian(d["net"]))]
+    cards=Table([[Paragraph(escape(k),styles["Normal"]) for k,v in kpis],[Paragraph("<b>"+escape(v)+"</b>",styles["Heading2"]) for k,v in kpis]],colWidths=[115]*4)
+    cards.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#E5F1F5")),("BOX",(0,0),(-1,-1),.5,colors.HexColor("#9DBBCB")),("VALIGN",(0,0),(-1,-1),"TOP")]))
+    story.extend([cards,Spacer(1,8)])
     def table(headers,data,widths):
         cells=[[Paragraph(escape(str(v)),styles["Normal"]) for v in headers]]
         for row in data:cells.append([Paragraph(escape("Unavailable" if v is None else f"{v:,.2f}" if isinstance(v,float) else str(v)),styles["Normal"]) for v in row])
-        t=Table(cells,colWidths=widths,repeatRows=1);t.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#C8DDE9")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.whitesmoke,colors.white]),("VALIGN",(0,0),(-1,-1),"TOP"),("BOTTOMPADDING",(0,0),(-1,-1),7)]));return t
+        t=Table(cells,colWidths=widths,repeatRows=1);t.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#C8DDE9")),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.whitesmoke,colors.white]),("VALIGN",(0,0),(-1,-1),"TOP"),("BOTTOMPADDING",(0,0),(-1,-1),4),("TOPPADDING",(0,0),(-1,-1),4)]));return t
     for title,headers,data in sections(d):
-        story.append(Paragraph(title,styles["Heading2"]))
+        if title=="Workforce Analytics":story.append(PageBreak())
+        heading=Paragraph(title,styles["Heading2"])
         if title=="Machine Performance":
-            headers=["Date","Plant","Machine","Actual T","Target ref.","Indicative %","People","Standard"]
-            widths=[61,67,76,51,51,53,46,46]
+            headers=["Date","Plant","Machine","Actual T","Target T","Ach. %*","People","Std."] 
+            widths=[70,65,78,48,48,50,48,53]
         else:widths=[460/len(headers)]*len(headers)
         if len(headers)==2 and headers[0] in ("Metric","Component"):data=[[label(r[0]),r[1]] for r in data]
-        story.append(table(headers,data,widths));story.append(Spacer(1,10))
+        if title=="Payroll Summary":data=[[k,indian(v)] for k,v in data]
+        elif title in ("Executive Dashboard","Cost Intelligence"):data=[[k,indian(v) if "INR" in str(k).upper() else v] for k,v in data]
+        t=table(headers,data,widths)
+        if len(data)<=10:story.append(KeepTogether([heading,t]))
+        else:story.extend([heading,t])
+        story.append(Spacer(1,5))
+        if title=="Payroll Summary" and d["gross"] and all(d[k] is not None and d[k]>=0 for k in ("earned","ot","fixed")):
+            from reportlab.graphics.shapes import Drawing,Rect,String
+            drawing=Drawing(460,46);x=0
+            for i,k in enumerate(("earned","ot","fixed")):
+                width=460*d[k]/d["gross"];drawing.add(Rect(x,24,width,15,fillColor=colors.HexColor(("#153B59","#2795AB","#9DBBCB")[i]),strokeColor=None));x+=width
+            drawing.add(String(0,7,"Gross composition: earned salary / overtime / fixed allowances",fontSize=8))
+            story.append(drawing)
         if title=="Production Analysis" and data:
             from reportlab.graphics.shapes import Drawing,Rect,String
             drawing=Drawing(460,24*len(data)+12);maximum=max([r[1] for r in data]+[1])
@@ -73,4 +121,4 @@ def pdf(d):
             story.append(drawing)
     def footer(c,doc):
         c.setFont("Helvetica",8);c.drawString(45,30,"Reliable | Fictional test | Internal management");c.drawRightString(550,30,str(doc.page))
-    SimpleDocTemplate(b,pagesize=A4,leftMargin=45,rightMargin=45).build(story,onFirstPage=footer,onLaterPages=footer);b.seek(0);return StreamingResponse(b,media_type="application/pdf")
+    SimpleDocTemplate(b,pagesize=A4,leftMargin=45,rightMargin=45,topMargin=38,bottomMargin=45).build(story,onFirstPage=footer,onLaterPages=footer);b.seek(0);return StreamingResponse(b,media_type="application/pdf")
