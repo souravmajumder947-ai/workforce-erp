@@ -167,3 +167,13 @@
 .ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{animation:ultimate-disperse 1.5s ease both}
 @keyframes ultimate-disperse{0%{opacity:1;filter:none}40%{opacity:.7;filter:blur(2px);clip-path:inset(0)}100%{opacity:0;filter:blur(10px);clip-path:inset(48% 0);transform:scale(1.04)}}
 @media(prefers-reduced-motion:reduce){.ultimate-scene{display:none}.ultimate-portal .v5-form{animation:none!important}}
+
+/* Eye comfort: restrained failure and success feedback */
+.ultimate-portal.reactive-invalid .reality-sky{opacity:.25;background:radial-gradient(ellipse at 50% 35%,#a34b4533,transparent 65%)}
+.ultimate-portal.reactive-invalid .reality-reflection{opacity:.12;background:linear-gradient(180deg,#a34b4533,transparent)}
+.ultimate-portal.reactive-invalid .v5-form{border-color:#c47b80;box-shadow:0 20px 60px #0006,0 0 14px #b4535926;animation:none}
+.ultimate-portal.reactive-invalid .portal-password input{border-color:#c47b80;box-shadow:none}
+.ultimate-portal.reactive-invalid .portal-password-glow{opacity:0}
+.ultimate-portal.reactive-enabled.portal-success .reality-sky,.ultimate-portal.reactive-enabled.portal-success .reality-reflection{opacity:.2}
+.ultimate-portal .reactive-particles{opacity:.55}
+.ultimate-portal.reactive-enabled.reactive-pulse .portal-password input{box-shadow:0 0 8px #a78bfa33}
