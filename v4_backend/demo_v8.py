@@ -1,5 +1,6 @@
 """Additive local-only V8 payroll controls."""
-import io, sqlite3, re
+import io, sqlite3, re, json
+from salary_structure import effective, component_snapshot, KEYS
 from datetime import datetime, timezone
 from fastapi import Depends, HTTPException
 from fastapi.responses import StreamingResponse
@@ -52,6 +53,7 @@ def install_v8(app,permit):
             c.execute("INSERT OR REPLACE INTO adjustment_v8 VALUES(?,?,?,?,?,?,?,?,?,?,?)",(p.month,p.id,p.fixed,p.pf,p.esic,p.tds,p.advance,p.penalty,p.fooding,p.other,int(p.ot_eligible)))
             c.execute("DELETE FROM payroll_v7 WHERE month=?",(p.month,))
             c.execute("DELETE FROM payroll_detail_v8 WHERE month=?",(p.month,))
+            c.execute("DELETE FROM payroll_components_v1144 WHERE month=?",(p.month,))
         audit(user[1],"Updated adjustment; invalidated draft "+p.month+" "+p.id)
         return {"ok":True}
     @app.post("/v8/run")
@@ -66,12 +68,20 @@ def install_v8(app,permit):
             if missing:raise HTTPException(422,"Missing attendance or adjustments: "+", ".join(missing))
             c.execute("DELETE FROM payroll_v7 WHERE month=?",(p.month,))
             c.execute("DELETE FROM payroll_detail_v8 WHERE month=?",(p.month,))
+            c.execute("DELETE FROM payroll_components_v1144 WHERE month=?",(p.month,))
             for e in employees:
                 a=adjustments[e["id"]];ot=e["ot_days"] if a["ot_eligible"] else 0
                 other=sum(a[k] for k in ("tds","advance","penalty","fooding","other"))
-                result=calculate(Pay(salary=e["salary"],month=p.month,paid_days=e["paid_days"],ot_days=ot,fixed=a["fixed"],pf=a["pf"],esic=a["esic"],other=other))
+                structure=effective(c,e["id"],p.month)
+                if structure and sum(structure[k] for k in KEYS)!=e["salary"]:raise HTTPException(422,"Salary structure mismatch: "+e["id"])
+                if structure and a["fixed"] not in (0,structure["fixed_variable"]):raise HTTPException(422,"Conflicting fixed allowance: "+e["id"])
+                fixed=structure["fixed_variable"] if structure else a["fixed"]
+                result=calculate(Pay(salary=e["salary"],month=p.month,paid_days=e["paid_days"],ot_days=ot,fixed=fixed,pf=a["pf"],esic=a["esic"],other=other))
                 if result["net"]<0:raise HTTPException(422,"Negative net: "+e["id"])
-                c.execute("INSERT INTO payroll_v7 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(p.month,e["id"],e["name"],e["site"],e["salary"],e["paid_days"],ot,result["earned"],result["ot"],a["fixed"],a["pf"],a["esic"],other,result["gross"],result["deductions"],result["net"]))
+                c.execute("INSERT INTO payroll_v7 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",(p.month,e["id"],e["name"],e["site"],e["salary"],e["paid_days"],ot,result["earned"],result["ot"],fixed,a["pf"],a["esic"],other,result["gross"],result["deductions"],result["net"]))
+                if structure:
+                    snap=component_snapshot(structure,result["earned"],e["paid_days"],days(p.month))
+                    c.execute("INSERT INTO payroll_components_v1144 VALUES(?,?,?)",(p.month,e["id"],json.dumps(snap)))
                 c.execute("INSERT INTO payroll_detail_v8 VALUES(?,?,?,?,?,?,?)",(p.month,e["id"],a["tds"],a["advance"],a["penalty"],a["fooding"],a["other"]))
         audit(user[1],"Generated V8 draft "+p.month)
         return {"ok":True}
@@ -96,10 +106,11 @@ def install_v8(app,permit):
         with db() as c:
             data=[r for r in register(c,month) if r["id"]==ident];status=state(c,month)
             detail=rows(c,"SELECT * FROM payroll_detail_v8 WHERE month=? AND id=?",(month,ident))
+            snap=c.execute("SELECT payload FROM payroll_components_v1144 WHERE month=? AND id=?",(month,ident)).fetchone()
         if not data:raise HTTPException(404,"No payroll record")
         if status not in ("Approved","Locked"):raise HTTPException(409,"Payslip requires approved or locked payroll")
         year,m=map(int,month.split("-"))
-        return render_slip(dict(data[0],month=month),detail[0] if detail else {},status,monthrange(year,m)[1])
+        return render_slip(dict(data[0],month=month),detail[0] if detail else {},status,monthrange(year,m)[1],json.loads(snap[0]) if snap else None)
     @app.get("/v8/backup")
     def backup(user=Depends(admin)):
         import tempfile
