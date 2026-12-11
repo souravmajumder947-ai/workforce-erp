@@ -12,7 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 
 app=FastAPI(title="ERP V9 fictional API")
-app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5174","http://localhost:5173","http://127.0.0.1:5174","http://127.0.0.1:5173"],allow_methods=["GET","POST"],allow_headers=["Authorization","Content-Type"])
+app.add_middleware(CORSMiddleware,allow_origins=["http://localhost:5174","http://localhost:5173","http://127.0.0.1:5174","http://127.0.0.1:5173"],allow_methods=["GET","POST","PUT"],allow_headers=["Authorization","Content-Type"])
 roles={"admin":"Admin","hr":"HR","md":"Management"}
 passwords={}
 for user in roles:
