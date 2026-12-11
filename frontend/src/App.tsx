@@ -1,3 +1,4 @@
+import SalaryStructure from './SalaryStructure'
 
 import { useState, useEffect } from 'react'
 import { motion, useMotionValue, useSpring, useReducedMotion } from 'framer-motion'
@@ -261,6 +262,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {role==='Admin'&&active==='Production'&&<Operations kind="machines" token={token}/>}
           {role==='Admin'&&active==='Employee 360°'&&<Operations kind="profiles" token={token}/>}
           {role==='Admin'&&['Contractors','Reel & RM Stock','Store & Dispatch','Internal Audit'].includes(active)&&<Operations key={active} kind={({ 'Contractors':'contractors','Reel & RM Stock':'reels','Store & Dispatch':'dispatch','Internal Audit':'audit'} as Record<string,string>)[active]} token={token}/>}
+          {active==='HR Management'&&['Admin','HR'].includes(role)&&<SalaryStructure token={token}/>}
           {['HR Management','Attendance','Production'].includes(active) && <V6 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
           {active==='MD Dashboard'&&<CommandCentre token={token} from={from} to={to} plant={plant}/>}
           {['Employee 360°','Payroll','Reports Center','JARVIS AI','Security Center'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
