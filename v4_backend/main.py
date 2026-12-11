@@ -88,3 +88,6 @@ install_v7(app,permit)
 install_v8(app,permit)
 
 install_v9(app,permit)
+
+from demo_v11 import install_v11
+install_v11(app,permit)
