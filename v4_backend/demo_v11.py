@@ -40,27 +40,9 @@ def install_v11(app,permit):
         return snapshot(start,end,site)
     @app.get("/v11/executive/export")
     def export(start:date,end:date,site:str="All Demo Plants",user=Depends(md)):
-        d=snapshot(start,end,site)
-        data=[{"metric":k,"value":v if v is not None else "Unavailable"} for k,v in d.items() if k not in ("machines","alerts")]
-        data.extend({"metric":"Alert","value":v} for v in d["alerts"])
-        return workbook(data,"V11 aggregate executive summary; payroll / recorded tons is not full manufacturing cost")
-
+        from executive_reports import xlsx
+        return xlsx(snapshot(start,end,site))
     @app.get("/v11/executive/pdf")
     def pdf(start:date,end:date,site:str="All Demo Plants",user=Depends(md)):
-        import io
-        from xml.sax.saxutils import escape
-        from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
-        from reportlab.lib.styles import getSampleStyleSheet
-        from reportlab.lib import colors
-        from reportlab.lib.pagesizes import A4
-        from fastapi.responses import StreamingResponse
-        d=snapshot(start,end,site)
-        b=io.BytesIO(); styles=getSampleStyleSheet()
-        story=[Paragraph("RELIABLE | Executive Intelligence",styles["Title"]),Paragraph("FICTIONAL TEST REPORT - "+escape(str(start)+" to "+str(end)+" | "+site),styles["Normal"]),Spacer(1,12)]
-        labels={"tons":"Production (T)","headcount":"Current active workforce","manpower_entries":"Manpower entries","tons_per_entry":"Tons per manpower entry","gross":"Approved gross payroll (INR)","earned":"Earned salary (INR)","ot":"Overtime (INR)","fixed":"Fixed allowances (INR)","deductions":"Deductions (INR)","net":"Net payroll (INR)","payroll_per_recorded_ton":"Payroll per recorded ton (INR)","paid_days":"Approved paid days","ot_days":"Approved OT days","payroll_status":"Payroll status"}
-        data=[["Metric","Value"]]+[[label,"Unavailable" if d[k] is None else str(d[k])] for k,label in labels.items()]
-        t=Table(data,colWidths=[300,160],repeatRows=1);t.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#153B59")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.whitesmoke,colors.white]),("BOTTOMPADDING",(0,0),(-1,-1),7)]));story.extend([t,Spacer(1,12),Paragraph("Management notes",styles["Heading2"])])
-        for note in d["alerts"]+["Payroll per recorded ton is not total manufacturing cost.","Machine target period is undefined; daily comparison is indicative."]:
-            story.append(Paragraph(escape(note),styles["Normal"]))
-        SimpleDocTemplate(b,pagesize=A4).build(story);b.seek(0)
-        return StreamingResponse(b,media_type="application/pdf")
+        from executive_reports import pdf as render_pdf
+        return render_pdf(snapshot(start,end,site))
