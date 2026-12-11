@@ -1,3 +1,4 @@
+import {WorkforceIntelligence,AttendanceIntelligence,ProductionIntelligence} from './Executive'
 import {useState,useEffect} from 'react'
 type Row=Record<string,string|number|boolean>
 const base='http://127.0.0.1:8000'
@@ -14,6 +15,7 @@ export default function V6({page,token,role,from,to,plant}:{page:string;token:st
  const canEdit=kind==='employees'||kind==='attendance'||kind==='payroll'||(kind==='production'&&role==='Admin')
  const keys=Object.keys(rows[0]||{})
  return <section className="glass panel module-view"><h2>{page} · V6 local test database</h2><p>Fictional records only. Never upload company data. Payroll is a test formula, not approved payroll.</p>
+ {kind==='employees'&&<WorkforceIntelligence rows={rows}/>}{kind==='attendance'&&<AttendanceIntelligence rows={rows}/>}{kind==='production'&&<ProductionIntelligence rows={rows.filter(r=>String(r.day)>=from&&String(r.day)<=to&&(plant==='All Demo Plants'||r.site===plant))}/>}
  {Object.keys(summary).length>0&&<div className="kpi-grid">{Object.entries(summary).map(([k,v])=><div className="glass panel" key={k}><p>{k}</p><h2>{typeof v==='number'?v.toLocaleString('en-IN',{maximumFractionDigits:2}):String(v)}</h2></div>)}</div>}
  {canEdit&&<div className="module-toolbar">{fields.map(k=><label key={k}>{k.replaceAll('_',' ')} {k==='active'?<input type="checkbox" checked={Boolean(form[k])} onChange={e=>setForm(f=>({...f,[k]:e.target.checked}))}/>:k==='site'?<select value={String(form[k])} onChange={e=>setForm(f=>({...f,[k]:e.target.value}))}>{['Demo Plant A','Demo Plant B','Demo Office'].map(s=><option key={s}>{s}</option>)}</select>:<input type={typeof form[k]==='number'?'number':k==='day'?'date':k==='month'?'month':'text'} value={String(form[k])} onChange={e=>setForm(f=>({...f,[k]:typeof f[k]==='number'?Number(e.target.value):e.target.value}))}/>}</label>)}{kind==='attendance'&&<input type="file" accept=".xlsx" onChange={e=>setFile(e.target.files?.[0]||null)}/>}<button className="primary-button" disabled={busy} onClick={save}>{kind==='payroll'?'Calculate test payroll':kind==='attendance'?'Import XLSX':'Save demo record'}</button></div>}
  <div className="module-toolbar">{kind==='attendance'&&<button className="primary-button" onClick={()=>download('template')}>Download template</button>}{['employees','attendance','production','md'].includes(kind)&&<button className="primary-button" onClick={()=>download(kind==='employees'?'employee':kind==='md'?'production':kind)}>Export all permitted records (.xlsx)</button>}</div>
