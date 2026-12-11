@@ -193,3 +193,9 @@
 .ultimate-portal.reactive-enabled.reactive-forming .v5-form{transition:none}
 .ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{pointer-events:none}
 .ultimate-portal .reactive-particles{opacity:.8}
+
+/* Vapor choreography: soft organic mist, no square fragments or background tint */
+.ultimate-portal .reactive-particles{opacity:.9}
+.ultimate-portal.reactive-enabled.reactive-forming .v5-form,.ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{transition:none!important;animation:none!important;will-change:opacity,filter}
+.ultimate-portal.reactive-enabled.reactive-forming .v5-form{opacity:0}
+.ultimate-portal.reactive-enabled.reactive-dissolving .v5-form{pointer-events:none}
