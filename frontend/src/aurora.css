@@ -177,3 +177,13 @@
 .ultimate-portal.reactive-enabled.portal-success .reality-sky,.ultimate-portal.reactive-enabled.portal-success .reality-reflection{opacity:.2}
 .ultimate-portal .reactive-particles{opacity:.55}
 .ultimate-portal.reactive-enabled.reactive-pulse .portal-password input{box-shadow:0 0 8px #a78bfa33}
+
+/* Natural Cinema: never paint artificial sky or reflections over recorded footage. */
+.ultimate-real .reactive-light{display:none!important}
+.ultimate-real .cinema-background{box-shadow:none!important}
+.ultimate-real .v5-form{box-shadow:0 24px 70px #0007,inset 0 1px 0 #ffffff55}
+.ultimate-real.reactive-enabled.portal-typing .v5-form{box-shadow:0 24px 70px #0007,0 0 18px #67e8f922}
+.ultimate-real.reactive-invalid .v5-form{border-color:#c47b80;box-shadow:0 24px 70px #0007,0 0 12px #b4535922}
+.ultimate-real .reactive-particles{opacity:.35}
+.ultimate-real.portal-typing .cinema-background>video,.ultimate-real.portal-typing .cinema-background>img{transform:none}
+.ultimate-real.portal-success .cinema-background>video,.ultimate-real.portal-success .cinema-background>img{transform:none}
