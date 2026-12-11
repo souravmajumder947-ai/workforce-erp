@@ -18,6 +18,7 @@ import LoginGate from './LoginGate'
 import {CinemaSettings} from './Cinema'
 import V6 from './V6'
 import V7 from './V7'
+import CommandCentre from './CommandCentre'
 import Operations from './Operations'
 
 const modules = [
@@ -261,6 +262,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {role==='Admin'&&active==='Employee 360°'&&<Operations kind="profiles" token={token}/>}
           {role==='Admin'&&['Contractors','Reel & RM Stock','Store & Dispatch','Internal Audit'].includes(active)&&<Operations key={active} kind={({ 'Contractors':'contractors','Reel & RM Stock':'reels','Store & Dispatch':'dispatch','Internal Audit':'audit'} as Record<string,string>)[active]} token={token}/>}
           {['HR Management','Attendance','Production'].includes(active) && <V6 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
+          {active==='MD Dashboard'&&<CommandCentre token={token} from={from} to={to} plant={plant}/>}
           {['MD Dashboard','Employee 360°','Payroll','Reports Center','JARVIS AI','Security Center'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
           {active === 'MD Dashboard' && <button className="primary-button" onClick={()=>setShowLegacy(v=>!v)}>{showLegacy?"Hide":"Show"} legacy fictional visual sample</button>}
           {active === 'MD Dashboard' && showLegacy ? (
