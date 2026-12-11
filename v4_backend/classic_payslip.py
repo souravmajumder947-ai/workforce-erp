@@ -10,7 +10,7 @@ from xml.sax.saxutils import escape
 from fastapi.responses import StreamingResponse
 from datetime import datetime
 
-def render_slip(r,detail,status,wage_days):
+def render_slip(r,detail,status,wage_days,snapshot=None):
     b=io.BytesIO()
     normal=ParagraphStyle("slip",fontName="Helvetica",fontSize=8,leading=11)
     center=ParagraphStyle("center",parent=normal,alignment=1)
@@ -35,6 +35,16 @@ def render_slip(r,detail,status,wage_days):
     t=Table([[p(x) for x in row] for row in info],colWidths=[145,205,145,205]);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.8,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("TOPPADDING",(0,0),(-1,-1),2),("BOTTOMPADDING",(0,0),(-1,-1),2)]));story.append(t)
     heads=[bilingual("वेतन शीर्ष","Salary Heads"),p("Rate",center),p("Earning",center),p("Deductions",center),p("Amount",center),p("Arrear Deduction",center),p("Net Pay",center)]
     earnings=[("मूल वेतन","Basic Pay",None,None),("मकान किराया भत्ता","H.R.A.",None,None),("यात्रा भत्ता","Conveyance All.",None,None),("भत्ता","Fixed Additional All.",r["fixed"],r["fixed"]),("अन्य भत्ते","Other Allowances",None,None),("अर्जित वेतन","Saved earned salary",r["salary"],r["earned"]),("अतिरिक्त समय","Overtime",None,r["ot"])]
+    if snapshot:
+        rates=snapshot["rates"]; earned=snapshot["earned"]
+        earnings=[(hi,en,rates[k],earned[k]) for hi,en,k in [("मूल वेतन","Basic Pay","basic"),("मकान किराया भत्ता","H.R.A.","hra"),("यात्रा भत्ता","Conveyance All.","conveyance"),("भत्ता","Fixed Additional All.","additional"),("अन्य भत्ते","Other Allowances","other")]]
+        earnings.extend([("स्थिर भत्ता","Fixed Variable Allowance",r["fixed"],r["fixed"]),("अतिरिक्त समय","Overtime",None,r["ot"])])
+        identity=snapshot["identity"]
+        for i,k in [(2,"father"),(3,"department"),(4,"designation"),(5,"joining")]:info[i][1]=identity.get(k) or "Not saved"
+        for i,k in enumerate(("esic","uan","pan","payment","account","ifsc")):
+            value=identity.get(k,"")
+            info[i][3]=("****"+value[-4:] if k in ("pan","account","uan","esic") and value else value) or "Not saved"
+        t._cellvalues=[[p(x) for x in row] for row in info]
     deductions=[("E.S.I.",r["esic"]),("P.F.",r["pf"]),("T.D.S.",detail.get("tds")),("Advance",detail.get("advance")),("Other deductions",r["other"]-detail.get("tds",0)-detail.get("advance",0) if detail else r["other"])]
     data=[heads]
     for i,(hi,en,rate,earned) in enumerate(earnings):
