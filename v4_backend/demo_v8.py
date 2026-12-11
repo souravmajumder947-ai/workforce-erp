@@ -90,17 +90,16 @@ def install_v8(app,permit):
         return {"status":rule[1]}
     @app.get("/v8/payslip")
     def payslip(month:str,ident:str,user=Depends(hr)):
+        from calendar import monthrange
+        from classic_payslip import render_slip
         days(month)
         with db() as c:
             data=[r for r in register(c,month) if r["id"]==ident];status=state(c,month)
+            detail=rows(c,"SELECT * FROM payroll_detail_v8 WHERE month=? AND id=?",(month,ident))
         if not data:raise HTTPException(404,"No payroll record")
-        r=data[0];b=io.BytesIO();styles=getSampleStyleSheet()
-        story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("FICTIONAL TEST PAYSLIP - "+escape(month)+" - "+status,styles["Heading2"]),Spacer(1,18),Paragraph(escape(r["name"])+" | "+escape(r["id"])+" | "+escape(r["site"]),styles["Normal"]),Spacer(1,18)]
-        data=[["Component","Amount / days"]]+[[k.replace("_"," ").title(),f"{r[k]:,.2f}"] for k in ("salary","paid_days","ot_days","earned","ot","fixed","gross","pf","esic","other","deductions","net")]
-        t=Table(data,colWidths=[280,150]);t.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#153B59")),("TEXTCOLOR",(0,0),(-1,0),colors.white),("ROWBACKGROUNDS",(0,1),(-1,-1),[colors.whitesmoke,colors.white]),("ALIGN",(1,1),(-1,-1),"RIGHT"),("BOTTOMPADDING",(0,0),(-1,-1),9),("FONTNAME",(0,-1),(-1,-1),"Helvetica-Bold")]))
-        story.extend([t,Spacer(1,20),Paragraph("Amounts in INR. Demo only; not a payment authorization.",styles["Normal"])])
-        SimpleDocTemplate(b,pagesize=A4).build(story);b.seek(0)
-        return StreamingResponse(b,media_type="application/pdf")
+        if status not in ("Approved","Locked"):raise HTTPException(409,"Payslip requires approved or locked payroll")
+        year,m=map(int,month.split("-"))
+        return render_slip(dict(data[0],month=month),detail[0] if detail else {},status,monthrange(year,m)[1])
     @app.get("/v8/backup")
     def backup(user=Depends(admin)):
         import tempfile
