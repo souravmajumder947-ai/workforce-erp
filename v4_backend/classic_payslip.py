@@ -23,7 +23,7 @@ def slip_bytes(r,detail,status,wage_days,snapshot=None):
         from PIL import Image,ImageDraw,ImageFont,features
         from reportlab.platypus import Image as PDFImage
         fonts=os.path.join(os.environ.get("WINDIR","C:/Windows"),"Fonts")
-        candidates=[os.environ.get("PAYSLIP_HINDI_FONT",""),os.path.join(fonts,"Nirmala.ttf"),os.path.join(fonts,"mangal.ttf"),"/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"]
+        candidates=[os.environ.get("PAYSLIP_HINDI_FONT",""),os.path.join(fonts,"Nirmala.ttc"),os.path.join(fonts,"Nirmala.ttf"),os.path.join(fonts,"mangal.ttf"),"/usr/share/fonts/truetype/noto/NotoSansDevanagari-Regular.ttf"]
         path=next((f for f in candidates if f and os.path.isfile(f)),None)
         if path and features.check("raqm"):
             font=ImageFont.truetype(path,32,layout_engine=ImageFont.Layout.RAQM)
