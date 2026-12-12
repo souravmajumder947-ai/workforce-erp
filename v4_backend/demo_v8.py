@@ -111,6 +111,29 @@ def install_v8(app,permit):
         if status not in ("Approved","Locked"):raise HTTPException(409,"Payslip requires approved or locked payroll")
         year,m=map(int,month.split("-"))
         return render_slip(dict(data[0],month=month),detail[0] if detail else {},status,monthrange(year,m)[1],json.loads(snap[0]) if snap else None)
+    @app.get("/v8/payslips")
+    def bulk_payslips(month:str,user=Depends(hr)):
+        from calendar import monthrange
+        from classic_payslip import slip_bytes
+        from zipfile import ZipFile, ZIP_DEFLATED
+        days(month)
+        year,m=map(int,month.split("-"))
+        with db() as c:
+            c.execute("BEGIN")
+            status=state(c,month)
+            if status not in ("Approved","Locked"):raise HTTPException(409,"Payslips require approved or locked payroll")
+            data=register(c,month)
+            if not data:raise HTTPException(404,"No payroll records")
+            details={r["id"]:r for r in rows(c,"SELECT * FROM payroll_detail_v8 WHERE month=?",(month,))}
+            snaps={r["id"]:json.loads(r["payload"]) for r in rows(c,"SELECT * FROM payroll_components_v1144 WHERE month=?",(month,))}
+        b=io.BytesIO()
+        with ZipFile(b,"w",ZIP_DEFLATED) as z:
+            for i,r in enumerate(data,1):
+                ident=r["id"]
+                safe=re.sub(r"[^a-zA-Z0-9_-]","_",ident)
+                z.writestr(f"{i:04d}-{safe}-{month}.pdf",slip_bytes(dict(r,month=month),details.get(ident,{}),status,monthrange(year,m)[1],snaps.get(ident)))
+        b.seek(0)
+        return StreamingResponse(b,media_type="application/zip")
     @app.get("/v8/backup")
     def backup(user=Depends(admin)):
         import tempfile
