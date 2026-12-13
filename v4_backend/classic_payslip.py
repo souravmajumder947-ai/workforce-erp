@@ -29,10 +29,19 @@ def slip_bytes(r,detail,status,wage_days,snapshot=None):
             img.drawWidth=img.imageWidth*scale
             img.drawHeight=img.imageHeight*scale
             img.hAlign=align
-            return [p(english,style),img] if english else img
+            if not english:return img
+            from reportlab.pdfbase.pdfmetrics import stringWidth
+            ew=stringWidth(" / "+english,"Helvetica",8)+3
+            available=max(20,width-ew)
+            scale=min(available/img.imageWidth,9/img.imageHeight)
+            img.drawWidth=img.imageWidth*scale;img.drawHeight=img.imageHeight*scale
+            line=Table([[img,p(" / "+english)]],colWidths=[img.drawWidth+2,ew])
+            line.setStyle(TableStyle([("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0),("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),0),("VALIGN",(0,0),(-1,-1),"MIDDLE")]))
+            line.hAlign=align
+            return line
         except Exception:
             return p(english,style)
-    story=[p("Reliable Packaging Industries Limited",title),p("Reg. Office Address: D-2 Sec-63, Noida UP 201301",center),p("Plant Address: Plot no-39-40, Ecotech-1, Ext-1, Greater Noida UP 201310",center),p("SALARY SLIP",center),bilingual("वेतन पर्ची","",220,"CENTER",15),p("FICTIONAL TEST | "+status,center),Spacer(1,5)]
+    story=[p("Reliable Packaging Industries Limited",title),p("Reg. Office Address: D-2 Sec-63, Noida UP 201301",center),p("Plant Address: Plot no-39-40, Ecotech-1, Ext-1, Greater Noida UP 201310",center),bilingual("वेतन पर्ची","SALARY SLIP",220,"CENTER",15),p("FICTIONAL TEST | "+status,center),Spacer(1,5)]
     month=datetime.strptime(r["month"],"%Y-%m").strftime("%b-%y").upper()
     info=[["Employee ID:",r["id"],"E.S.I. Ins. No:","Not saved"],["Employee Name:",r["name"],"UAN No:","Not saved"],["Father's/Husband's Name:","Not saved","PAN No:","Not saved"],["Department:","Not saved","Mode Of Payment:","Not saved"],["Designation:","Not saved","Account Number:","Not saved"],["D.O.J.:","Not saved","IFSC Code:","Not saved"],["MONTH:",month,"Wage Days (TPD):",f'{r["paid_days"]:g}/{wage_days}']]
     t=Table([[p(x) for x in row] for row in info],colWidths=[145,215,145,215]);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.8,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("TOPPADDING",(0,0),(-1,-1),2),("BOTTOMPADDING",(0,0),(-1,-1),2)]));story.append(t)
@@ -54,8 +63,8 @@ def slip_bytes(r,detail,status,wage_days,snapshot=None):
         ded,val=deductions[i] if i<len(deductions) else ("",None)
         data.append([bilingual(hi,en),p((amt(r["salary"]/wage_days)+" / day") if en=="Overtime" else amt(rate),center),p(amt(earned),center),bilingual({"E.S.I.":"ई.एस.आई.","P.F.":"पी.एफ.","T.D.S.":"टी.डी.एस.","Advance":"अग्रिम","Other deductions":"अन्य कटौतियाँ"}.get(ded,""),ded,110) if ded else p(""),p(amt(val) if ded else "",center),p("Not saved" if i==0 else "",center),p(amt(r["net"]) if i==0 else "",center)])
     data.append([p("Sub Total",center),p(amt(r["salary"]+r["fixed"]),center),p(amt(r["gross"]),center),p("Total deductions"),p(amt(r["deductions"]),center),p(""),p(amt(r["net"]),center)])
-    t=Table(data,colWidths=[150,65,100,125,65,100,115],repeatRows=1);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.7,colors.black),("LINEBELOW",(0,0),(-1,0),.5,colors.black),("LINEABOVE",(0,-1),(-1,-1),.5,colors.black),("LINEAFTER",(0,0),(5,-1),.5,colors.black),("SPAN",(6,1),(6,len(data)-2)),("SPAN",(5,1),(5,len(data)-2)),("VALIGN",(5,1),(6,len(data)-2),"TOP"),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("TOPPADDING",(0,0),(-1,-1),2),("BOTTOMPADDING",(0,0),(-1,-1),2)]));story.append(t)
-    story.extend([Spacer(1,6),p("This is computer generated statement, does not require any signature.",center),p("Please verify bank account, ESIC, UAN and PF numbers; contact HR for corrections.",center),bilingual("कृपया बैंक खाता, ईएसआईसी, यूएएन और पीएफ नंबर की जाँच करें। त्रुटि होने पर मानव संसाधन विभाग से संपर्क करें।","",690,"CENTER",12),p("Rate subtotal includes monthly salary and fixed allowance; OT daily rate excluded. Demo only; missing fields are not inferred.",center)])
+    t=Table(data,colWidths=[150,65,100,125,65,100,115],repeatRows=1);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.7,colors.black),("LINEBELOW",(0,0),(-1,0),.5,colors.black),("LINEABOVE",(0,-1),(-1,-1),.5,colors.black),("LINEAFTER",(0,0),(5,-1),.5,colors.black),("SPAN",(6,1),(6,len(data)-2)),("SPAN",(5,1),(5,len(data)-2)),("VALIGN",(5,1),(6,len(data)-2),"TOP"),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]));story.append(t)
+    story.extend([Spacer(1,6),p("This is computer generated statement, does not require any signature.",center),bilingual("कृपया बैंक खाता, ईएसआईसी, यूएएन और पीएफ नंबर की जाँच करें। त्रुटि होने पर मानव संसाधन विभाग से संपर्क करें।","",690,"CENTER",12),p("Rate subtotal includes monthly salary and fixed allowance; OT daily rate excluded. Demo only; missing fields are not inferred.",center)])
     def border(c,doc):
         c.setStrokeColor(colors.black);c.setLineWidth(.7)
         c.rect(24,24,landscape(A4)[0]-48,landscape(A4)[1]-48)
