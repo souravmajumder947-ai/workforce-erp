@@ -1,76 +1,68 @@
-"""Classic company payslip; saved payroll only, no invented component allocations."""
-import io, os
-from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
-from reportlab.lib.styles import ParagraphStyle
-from reportlab.lib.pagesizes import A4, landscape
-from reportlab.lib import colors
-from reportlab.pdfbase import pdfmetrics
-from reportlab.pdfbase.ttfonts import TTFont
-from xml.sax.saxutils import escape
-from fastapi.responses import StreamingResponse
+"""Read-only classic company payslip renderer."""
+import io
+from base64 import b64decode
 from datetime import datetime
+from reportlab.pdfgen import canvas
+from reportlab.lib.pagesizes import A4, landscape
+from reportlab.lib.utils import ImageReader
+from reportlab.pdfbase.pdfmetrics import stringWidth
+from fastapi.responses import StreamingResponse
+from payslip_labels import LABELS
 
 def slip_bytes(r,detail,status,wage_days,snapshot=None):
-    b=io.BytesIO()
-    normal=ParagraphStyle("slip",fontName="Helvetica",fontSize=8,leading=11)
-    center=ParagraphStyle("center",parent=normal,alignment=1)
-    title=ParagraphStyle("title",parent=center,fontName="Helvetica-Oblique",fontSize=21,leading=25)
-    def p(v,style=normal):return Paragraph(escape(str(v)),style)
-    def amt(v):return "Not saved" if v is None else f"{v:,.2f}"
-    from base64 import b64decode
-    from reportlab.platypus import Image as PDFImage
-    from payslip_labels import LABELS
-    def bilingual(hindi,english,width=140,align="LEFT",height=12):
-        if hindi.isascii():hindi,english=english,hindi
-        style=center if align=="CENTER" else normal
-        try:
-            img=PDFImage(io.BytesIO(b64decode(LABELS[hindi])))
-            scale=min(width/img.imageWidth,height/img.imageHeight)
-            img.drawWidth=img.imageWidth*scale
-            img.drawHeight=img.imageHeight*scale
-            img.hAlign=align
-            if not english:return img
-            from reportlab.pdfbase.pdfmetrics import stringWidth
-            ew=stringWidth(" / "+english,"Helvetica",8)+3
-            available=max(20,width-ew)
-            scale=min(available/img.imageWidth,9/img.imageHeight)
-            img.drawWidth=img.imageWidth*scale;img.drawHeight=img.imageHeight*scale
-            line=Table([[img,p(" / "+english)]],colWidths=[img.drawWidth+2,ew])
-            line.setStyle(TableStyle([("LEFTPADDING",(0,0),(-1,-1),0),("RIGHTPADDING",(0,0),(-1,-1),0),("TOPPADDING",(0,0),(-1,-1),0),("BOTTOMPADDING",(0,0),(-1,-1),0),("VALIGN",(0,0),(-1,-1),"MIDDLE")]))
-            line.hAlign=align
-            return line
-        except Exception:
-            return p(english,style)
-    story=[p("Reliable Packaging Industries Limited",title),p("Reg. Office Address: D-2 Sec-63, Noida UP 201301",center),p("Plant Address: Plot no-39-40, Ecotech-1, Ext-1, Greater Noida UP 201310",center),bilingual("वेतन पर्ची","SALARY SLIP",220,"CENTER",15),p("FICTIONAL TEST | "+status,center),Spacer(1,5)]
-    month=datetime.strptime(r["month"],"%Y-%m").strftime("%b-%y").upper()
-    info=[["Employee ID:",r["id"],"E.S.I. Ins. No:","Not saved"],["Employee Name:",r["name"],"UAN No:","Not saved"],["Father's/Husband's Name:","Not saved","PAN No:","Not saved"],["Department:","Not saved","Mode Of Payment:","Not saved"],["Designation:","Not saved","Account Number:","Not saved"],["D.O.J.:","Not saved","IFSC Code:","Not saved"],["MONTH:",month,"Wage Days (TPD):",f'{r["paid_days"]:g}/{wage_days}']]
-    t=Table([[p(x) for x in row] for row in info],colWidths=[145,215,145,215]);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.8,colors.black),("VALIGN",(0,0),(-1,-1),"TOP"),("TOPPADDING",(0,0),(-1,-1),2),("BOTTOMPADDING",(0,0),(-1,-1),2)]));story.append(t)
-    heads=[bilingual("वेतन शीर्ष","Salary Heads",135,"CENTER"),p("Rate",center),p("Earning",center),bilingual("कटौतियाँ","Deductions",100,"CENTER"),p("Amount",center),p("Arrear Deduction",center),p("Net Pay",center)]
-    earnings=[("मूल वेतन","Basic Pay",None,None),("मकान किराया भत्ता","H.R.A.",None,None),("यात्रा भत्ता","Conveyance All.",None,None),("भत्ता","Fixed Additional All.",r["fixed"],r["fixed"]),("अन्य भत्ते","Other Allowances",None,None),("अर्जित वेतन","Saved earned salary",r["salary"],r["earned"]),("अतिरिक्त समय","Overtime",None,r["ot"])]
-    if snapshot:
-        rates=snapshot["rates"]; earned=snapshot["earned"]
-        earnings=[(hi,en,rates[k],earned[k]) for hi,en,k in [("मूल वेतन","Basic Pay","basic"),("मकान किराया भत्ता","H.R.A.","hra"),("यात्रा भत्ता","Conveyance All.","conveyance"),("भत्ता","Fixed Additional All.","additional"),("अन्य भत्ते","Other Allowances","other")]]
-        earnings.extend([("स्थिर भत्ता","Fixed Variable Allowance",r["fixed"],r["fixed"]),("अतिरिक्त समय","Overtime",None,r["ot"])])
-        identity=snapshot["identity"]
-        for i,k in [(2,"father"),(3,"department"),(4,"designation"),(5,"joining")]:info[i][1]=identity.get(k) or "Not saved"
-        for i,k in enumerate(("esic","uan","pan","payment","account","ifsc")):
-            value=identity.get(k,"")
-            info[i][3]=("****"+value[-4:] if k in ("pan","account","uan","esic") and value else value) or "Not saved"
-        t._cellvalues=[[p(x) for x in row] for row in info]
-    deductions=[("E.S.I.",r["esic"]),("P.F.",r["pf"]),("T.D.S.",detail.get("tds")),("Advance",detail.get("advance")),("Other deductions",r["other"]-detail.get("tds",0)-detail.get("advance",0) if detail else r["other"])]
-    data=[heads]
+    b=io.BytesIO(); w,h=landscape(A4); c=canvas.Canvas(b,pagesize=(w,h))
+    def txt(x,y,v,size=8,align='left',font='Helvetica'):
+        c.setFont(font,size); s=str(v)
+        if align=='center':c.drawCentredString(x,y,s)
+        else:c.drawString(x,y,s)
+    def amt(v):return 'Not saved' if v is None else f'{v:,.2f}'
+    def bi(x,y,hi,en,width=145,center=False,reverse=False):
+        im=ImageReader(io.BytesIO(b64decode(LABELS[hi]))); iw,ih=im.getSize()
+        scale=min(.36,(width-stringWidth(en,'Helvetica',8)-5)/iw) if en else min(.36,width/iw)
+        scale=max(.08,scale); a=iw*scale; z=ih*scale
+        ew=stringWidth(en,'Helvetica',8); gap=5 if en else 0
+        if center:x-=(a+ew+gap)/2
+        if reverse:
+            txt(x,y,en);txt(x+ew,y,'/');c.drawImage(im,x+ew+gap,y-2,a,z)
+        else:
+            c.drawImage(im,x,y-2,a,z)
+            if en:txt(x+a+1,y,'/ '+en)
+    txt(w/2,h-35,'Reliable Packaging Industries Limited',23,'center','Helvetica-Oblique')
+    txt(w/2,h-51,'Reg. Office Address: D-2 Sec-63, Noida UP 201301',11,'center')
+    txt(w/2,h-64,'Plant Address: Plot no-39-40, Ecotech-1, Ext-1, Greater Noida UP 201310',11,'center')
+    bi(w/2,h-80,'वेतन पर्ची','SALARY SLIP',200,True,True)
+    txt(w/2,h-92,'FICTIONAL TEST | '+status,7,'center')
+    x=30; top=h-100; right=w-30; bottom=top-390
+    c.setLineWidth(.6);c.rect(x-3,bottom-3,right-x+6,top-bottom+6);c.rect(x,bottom,right-x,top-bottom)
+    identity=snapshot.get('identity',{}) if snapshot else {}
+    def ident(k):
+        v=identity.get(k,'');return ('****'+v[-4:] if k in ('esic','uan','pan','account') and v else v) or 'Not saved'
+    left=[('Employee ID:',r['id']),('Employee Name:',r['name']), ("Father's/Husband's Name:",ident('father')),('Department:',ident('department')),('Designation:',ident('designation')),('D.O.J.:',ident('joining')),('MONTH:',datetime.strptime(r['month'],'%Y-%m').strftime('%b-%y').upper())]
+    rr=[('E.S.I. Ins. No:',ident('esic')),('UAN No:',ident('uan')),('Pan No:',ident('pan')),('Mode Of Payment',ident('payment')),('Account Number:',ident('account')),('IFSC Code:',ident('ifsc')),('Wage Days (TPD)',f'{r["paid_days"]:g}/{wage_days}')]
+    for i,((k,v),(k2,v2)) in enumerate(zip(left,rr)):
+        y=top-12-i*14;txt(x+7,y,k);txt(x+195,y,v);txt(x+330,y,k2);txt(x+535,y,v2)
+    cols=[x,x+160,x+205,x+335,x+390,x+515,x+570,x+670,right]
+    y=top-106; head=y-28; end=head-168; sub=end-23
+    for q in cols:c.line(q,y,q,sub)
+    for q in (y,head,end,sub):c.line(x,q,right,q)
+    def mid(i):return (cols[i]+cols[i+1])/2
+    bi(cols[0]+6,y-17,'वेतन शीर्ष','Salary Heads',148)
+    for i,label in [(1,'Rate'),(2,'Earning'),(4,'Deductions'),(5,'Amount'),(6,'Arrear Deduction'),(7,'Net Pay')]:txt(mid(i),y-17,label,8,'center')
+    keys=[('मूल वेतन','Basic Pay','basic'),('मकान किराया भत्ता','H.R.A.','hra'),('यात्रा भत्ता','Conveyance All.','conveyance'),('भत्ता','Fixed Additional All.','additional'),('अन्य भत्ते','Other Allowances','other')]
+    if snapshot: earnings=[(hi,en,snapshot['rates'][k],snapshot['earned'][k]) for hi,en,k in keys]+[('स्थिर भत्ता','Fixed Variable Allowance',r['fixed'],r['fixed'])]
+    else: earnings=[(hi,en,None,None) for hi,en,k in keys];earnings[3]=('भत्ता','Fixed Additional All.',r['fixed'],r['fixed']);earnings.append(('अर्जित वेतन','Saved earned salary',r['salary'],r['earned']))
+    earnings.append(('अतिरिक्त समय','Overtime',r['salary']/wage_days,r['ot']))
+    deductions=[('ई.एस.आई.','E.S.I.',r['esic']),('पी.एफ.','P.F.',r['pf']),('टी.डी.एस.','T.D.S.',detail.get('tds')),('अग्रिम','Advance',detail.get('advance')),('अन्य कटौतियाँ','Other Ded.',r['other']-detail.get('tds',0)-detail.get('advance',0) if detail else r['other'])]
     for i,(hi,en,rate,earned) in enumerate(earnings):
-        ded,val=deductions[i] if i<len(deductions) else ("",None)
-        data.append([bilingual(hi,en),p((amt(r["salary"]/wage_days)+" / day") if en=="Overtime" else amt(rate),center),p(amt(earned),center),bilingual({"E.S.I.":"ई.एस.आई.","P.F.":"पी.एफ.","T.D.S.":"टी.डी.एस.","Advance":"अग्रिम","Other deductions":"अन्य कटौतियाँ"}.get(ded,""),ded,110) if ded else p(""),p(amt(val) if ded else "",center),p("Not saved" if i==0 else "",center),p(amt(r["net"]) if i==0 else "",center)])
-    data.append([p("Sub Total",center),p(amt(r["salary"]+r["fixed"]),center),p(amt(r["gross"]),center),p("Total deductions"),p(amt(r["deductions"]),center),p(""),p(amt(r["net"]),center)])
-    t=Table(data,colWidths=[150,65,100,125,65,100,115],repeatRows=1);t.setStyle(TableStyle([("BOX",(0,0),(-1,-1),.7,colors.black),("LINEBELOW",(0,0),(-1,0),.5,colors.black),("LINEABOVE",(0,-1),(-1,-1),.5,colors.black),("LINEAFTER",(0,0),(5,-1),.5,colors.black),("SPAN",(6,1),(6,len(data)-2)),("SPAN",(5,1),(5,len(data)-2)),("VALIGN",(5,1),(6,len(data)-2),"TOP"),("VALIGN",(0,0),(-1,-1),"MIDDLE"),("TOPPADDING",(0,0),(-1,-1),5),("BOTTOMPADDING",(0,0),(-1,-1),5)]));story.append(t)
-    story.extend([Spacer(1,6),p("This is computer generated statement, does not require any signature.",center),bilingual("कृपया बैंक खाता, ईएसआईसी, यूएएन और पीएफ नंबर की जाँच करें। त्रुटि होने पर मानव संसाधन विभाग से संपर्क करें।","",690,"CENTER",12),p("Rate subtotal includes monthly salary and fixed allowance; OT daily rate excluded. Demo only; missing fields are not inferred.",center)])
-    def border(c,doc):
-        c.setStrokeColor(colors.black);c.setLineWidth(.7)
-        c.rect(24,24,landscape(A4)[0]-48,landscape(A4)[1]-48)
-        c.rect(27,27,landscape(A4)[0]-54,landscape(A4)[1]-54)
-    SimpleDocTemplate(b,pagesize=landscape(A4),leftMargin=34,rightMargin=34,topMargin=34,bottomMargin=34).build(story,onFirstPage=border,onLaterPages=border);b.seek(0)
-    return b.getvalue()
+        yy=head-15-i*23;bi(x+6,yy,hi,en,148);txt(mid(1),yy,amt(rate)+('/day' if en=='Overtime' else ''),7,'center');txt(mid(2),yy,amt(earned),8,'center')
+        if i<len(deductions):
+            hi2,en2,val=deductions[i];bi(cols[4]+5,yy,hi2,en2,115);txt(mid(5),yy,amt(val),8,'center')
+    txt(mid(6),head-15,'Not saved',8,'center');txt(mid(7),head-15,amt(r['net']),8,'center')
+    for i,v in [(0,'Sub Total'),(1,amt(r['salary']+r['fixed'])),(2,amt(r['gross'])),(4,'Total deductions'),(5,amt(r['deductions'])),(7,amt(r['net']))]:txt(mid(i),end-15,v,8,'center')
+    txt(w/2,sub-13,'This is computer generated statement, does not require any signature.',8,'center')
+    bi(w/2,sub-29,'कृपया बैंक खाता, ईएसआईसी, यूएएन और पीएफ नंबर की जाँच करें। त्रुटि होने पर मानव संसाधन विभाग से संपर्क करें।','',690,True)
+    txt(w/2,bottom+5,'Demo only. Rate subtotal excludes OT daily rate; missing fields are not inferred.',7,'center')
+    c.showPage();c.save();return b.getvalue()
 
 def render_slip(r,detail,status,wage_days,snapshot=None):
-    return StreamingResponse(io.BytesIO(slip_bytes(r,detail,status,wage_days,snapshot)),media_type="application/pdf")
+    return StreamingResponse(io.BytesIO(slip_bytes(r,detail,status,wage_days,snapshot)),media_type='application/pdf')
