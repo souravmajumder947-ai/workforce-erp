@@ -32,6 +32,10 @@ class DailyAttendance(BaseModel):
     scheduled_in:str=Field("",pattern=r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$")
     grace:int=Field(0,ge=0,le=120)
     status:Literal["Present","Absent","LWP","Leave","Weekly off","Holiday","HR Review","Half Day","OD"]
+class BiometricUpload(BaseModel):
+    data:str=Field(max_length=7000000)
+    confirm:bool=False
+
 def install_lifecycle(app,permit):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS lifecycle_v1152(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),kind TEXT,effective TEXT,department TEXT,designation TEXT,site TEXT,old_salary INTEGER,new_salary INTEGER,note TEXT,created TEXT)")
@@ -169,6 +173,61 @@ def install_lifecycle(app,permit):
     def daily_save(ident:str,p:DailyAttendance,user=Depends(hr)):
         with db() as c:
             if not c.execute("SELECT 1 FROM employee WHERE id=?",(ident,)).fetchone():raise HTTPException(404,"Employee not found")
-            c.execute("INSERT INTO daily_attendance_v13 VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,day) DO UPDATE SET time_in=excluded.time_in,time_out=excluded.time_out,scheduled_in=excluded.scheduled_in,grace=excluded.grace,status=excluded.status",(ident,str(p.day),p.time_in,p.time_out,p.scheduled_in,p.grace,p.status))
+            c.execute("INSERT INTO daily_attendance_v13(id,day,time_in,time_out,scheduled_in,grace,status) VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,day) DO UPDATE SET time_in=excluded.time_in,time_out=excluded.time_out,scheduled_in=excluded.scheduled_in,grace=excluded.grace,status=excluded.status",(ident,str(p.day),p.time_in,p.time_out,p.scheduled_in,p.grace,p.status))
             c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Saved daily attendance "+ident+" "+str(p.day)))
         return {"ok":True}
+
+    with db() as c:
+        for col,typ in [("source_hours","REAL"),("remark","TEXT"),("raw_status","TEXT")]:
+            if col not in [r[1] for r in c.execute("PRAGMA table_info(daily_attendance_v13)")]:
+                c.execute("ALTER TABLE daily_attendance_v13 ADD COLUMN "+col+" "+typ)
+    @app.post("/v131/import")
+    def import_biometric(p:BiometricUpload,user=Depends(hr)):
+        from openpyxl import load_workbook
+        from datetime import time,timedelta
+        import zipfile
+        try:
+            raw=base64.b64decode(p.data,validate=True)
+            if len(raw)>5000000:raise ValueError("File too large")
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                if sum(x.file_size for x in z.infolist())>50000000:raise ValueError("Workbook too large")
+            w=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
+            batch=[];seen=set()
+            try:
+                it=w.active.values
+                header=[str(x or "").strip().lower() for x in next(it)]
+                keys=["employee code","date in","time in","time out","working hours","status","remark"]
+                idx=[header.index(k) for k in keys]
+                for n,row in enumerate(it,2):
+                    if n>30000:raise ValueError("Too many rows")
+                    code,day,ti,to,hrs,status,remark=[row[i] for i in idx]
+                    if code is None and day is None:continue
+                    if isinstance(day,datetime):day=day.date()
+                    if not isinstance(day,date):raise ValueError("Invalid date at row "+str(n))
+                    code=str(code).strip()
+                    key=(code,str(day))
+                    if key in seen:raise ValueError("Duplicate employee/date at row "+str(n))
+                    seen.add(key)
+                    raw_status=str(status or "").strip().upper()
+                    mapped={"PP":"Present","AA":"Absent","WO":"Weekly off","EL":"Leave"}.get(raw_status,"HR Review")
+                    def punch(t):
+                        if t is None:return ""
+                        if not isinstance(t,time):raise ValueError("Invalid punch at row "+str(n))
+                        return t.strftime("%H:%M")
+                    ti,to=punch(ti),punch(to)
+                    if mapped in ("Absent","Weekly off","Leave"):
+                        if ti=="00:00":ti=""
+                        if to=="00:00":to=""
+                    elif not ti or not to or ti=="00:00" or to=="00:00":mapped="HR Review"
+                    h=(hrs.hour*3600+hrs.minute*60+hrs.second)/3600 if isinstance(hrs,time) else hrs.total_seconds()/3600 if isinstance(hrs,timedelta) else None
+                    batch.append((code,str(day),ti,to,mapped,h,str(remark or ""),raw_status))
+            finally:w.close()
+        except Exception as exc:raise HTTPException(422,"Invalid biometric workbook: "+str(exc))
+        with db() as c:
+            ids={r[0] for r in c.execute("SELECT id FROM employee")}
+            matched=[r for r in batch if r[0] in ids]
+            unmatched=sorted({r[0] for r in batch if r[0] not in ids})
+            if p.confirm:
+                c.executemany("INSERT INTO daily_attendance_v13(id,day,time_in,time_out,scheduled_in,grace,status,source_hours,remark,raw_status) VALUES(?,?,?,?,'',0,?,?,?,?) ON CONFLICT(id,day) DO NOTHING",matched)
+                c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Imported biometric workbook"))
+            return {"records":len(batch),"matched":len(matched),"unmatched_codes":unmatched,"confirmed":p.confirm}
