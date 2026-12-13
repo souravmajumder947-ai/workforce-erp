@@ -24,6 +24,7 @@ class Document(BaseModel):
     kind:Literal["Photo","Document"]
     data:str=Field(max_length=2800000)
     expiry:date|None=None
+    category:Literal["General","Photograph","Aadhaar","PAN","Voter ID","Bank passbook","Cancelled cheque","Appointment letter","Education","PF / ESIC","Warning letter","Separation","Other"]="General"
 def install_lifecycle(app,permit):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS lifecycle_v1152(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),kind TEXT,effective TEXT,department TEXT,designation TEXT,site TEXT,old_salary INTEGER,new_salary INTEGER,note TEXT,created TEXT)")
@@ -59,9 +60,12 @@ def install_lifecycle(app,permit):
 
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS documents_v12(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),name TEXT,kind TEXT,mime TEXT,data BLOB,expiry TEXT)")
+    with db() as c:
+        if "category" not in [r[1] for r in c.execute("PRAGMA table_info(documents_v12)")]:
+            c.execute("ALTER TABLE documents_v12 ADD COLUMN category TEXT NOT NULL DEFAULT 'General'")
     @app.get("/v12/documents/{ident}")
     def documents(ident:str,user=Depends(hr)):
-        with db() as c:return rows(c,"SELECT seq,name,kind,mime,expiry FROM documents_v12 WHERE id=? ORDER BY seq DESC",(ident,))
+        with db() as c:return rows(c,"SELECT seq,name,kind,mime,expiry,category FROM documents_v12 WHERE id=? ORDER BY seq DESC",(ident,))
     @app.post("/v12/documents/{ident}")
     def upload(ident:str,p:Document,user=Depends(hr)):
         try:
@@ -79,7 +83,7 @@ def install_lifecycle(app,permit):
         except Exception:raise HTTPException(422,"Use JPEG/PNG photos or PDF documents up to 2 MB")
         with db() as c:
             if not c.execute("SELECT 1 FROM employee WHERE id=?",(ident,)).fetchone():raise HTTPException(404,"Employee not found")
-            c.execute("INSERT INTO documents_v12(id,name,kind,mime,data,expiry) VALUES(?,?,?,?,?,?)",(ident,p.name,p.kind,mime,raw,str(p.expiry) if p.expiry else None))
+            c.execute("INSERT INTO documents_v12(id,name,kind,mime,data,expiry,category) VALUES(?,?,?,?,?,?,?)",(ident,p.name,p.kind,mime,raw,str(p.expiry) if p.expiry else None,'Photograph' if p.kind=='Photo' else p.category))
             c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Uploaded employee document "+ident))
         return {"ok":True}
     @app.get("/v12/documents/{ident}/{seq}")
@@ -127,7 +131,7 @@ def install_lifecycle(app,permit):
         from reportlab.lib.styles import getSampleStyleSheet
         from xml.sax.saxutils import escape
         selected=set(sections.split(","))
-        queries={"employment":"SELECT kind,effective,department,designation,site,old_salary,new_salary,note FROM lifecycle_v1152 WHERE id=? ORDER BY effective DESC","attendance":"SELECT month,paid_days,ot_days FROM attendance WHERE id=? ORDER BY month DESC","payroll":"SELECT month,gross,deductions,net FROM payroll_v7 WHERE id=? ORDER BY month DESC","warnings":"SELECT issued,subject,detail FROM warnings_v1153 WHERE id=? ORDER BY issued DESC","documents":"SELECT name,kind,expiry FROM documents_v12 WHERE id=? ORDER BY seq DESC"}
+        queries={"employment":"SELECT kind,effective,department,designation,site,old_salary,new_salary,note FROM lifecycle_v1152 WHERE id=? ORDER BY effective DESC","attendance":"SELECT month,paid_days,ot_days FROM attendance WHERE id=? ORDER BY month DESC","payroll":"SELECT month,gross,deductions,net FROM payroll_v7 WHERE id=? ORDER BY month DESC","warnings":"SELECT issued,subject,detail FROM warnings_v1153 WHERE id=? ORDER BY issued DESC","documents":"SELECT name,kind,expiry,category FROM documents_v12 WHERE id=? ORDER BY seq DESC"}
         if not selected or selected-({"profile"}|set(queries)):raise HTTPException(422,"Invalid report sections")
         with db() as c:
             e=c.execute("SELECT * FROM employee WHERE id=?",(ident,)).fetchone()
