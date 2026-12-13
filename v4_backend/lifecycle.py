@@ -88,3 +88,35 @@ def install_lifecycle(app,permit):
             r=c.execute("SELECT mime,data FROM documents_v12 WHERE id=? AND seq=?",(ident,seq)).fetchone()
             if not r:raise HTTPException(404,"Document not found")
         return Response(r[1],media_type=r[0],headers={"Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
+
+    @app.get("/v12/warning-letter/{ident}/{seq}")
+    def warning_letter(ident:str,seq:int,user=Depends(hr)):
+        from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
+        from reportlab.lib.styles import getSampleStyleSheet
+        from reportlab.lib.pagesizes import A4
+        from xml.sax.saxutils import escape
+        with db() as c:
+            e=c.execute("SELECT * FROM employee WHERE id=?",(ident,)).fetchone()
+            w=c.execute("SELECT * FROM warnings_v1153 WHERE id=? AND seq=?",(ident,seq)).fetchone()
+            if not e or not w:raise HTTPException(404,"Warning not found")
+        styles=getSampleStyleSheet()
+        story=[]
+        def line(value,style="BodyText"):
+            story.append(Paragraph(escape(str(value)).replace("\\n","<br/>"),styles[style]))
+            story.append(Spacer(1,10))
+        line("RELIABLE PACKAGING INDUSTRIES LIMITED","Title")
+        line("HUMAN RESOURCES DEPARTMENT","Heading2")
+        line("WARNING LETTER - DEMO","Heading1")
+        line("Reference: WL-"+str(seq)+" | Date: "+w["issued"])
+        line("Employee: "+e["name"]+" | Code: "+ident+" | Plant: "+e["site"])
+        line("Subject: "+w["subject"],"Heading2")
+        line("Dear "+e["name"]+",")
+        line(w["detail"])
+        line("You are advised to take corrective measures in accordance with applicable company policies and law.")
+        line("For Reliable Packaging Industries Limited")
+        line("Authorized HR signatory: __________________")
+        line("Employee acknowledgement: __________________   Date: __________")
+        line("Acknowledgement confirms receipt, not necessarily agreement.")
+        b=io.BytesIO()
+        SimpleDocTemplate(b,pagesize=A4).build(story)
+        return Response(b.getvalue(),media_type="application/pdf",headers={"Content-Disposition":"attachment","Cache-Control":"no-store"})
