@@ -25,6 +25,13 @@ class Document(BaseModel):
     data:str=Field(max_length=2800000)
     expiry:date|None=None
     category:Literal["General","Photograph","Aadhaar","PAN","Voter ID","Bank passbook","Cancelled cheque","Appointment letter","Education","PF / ESIC","Warning letter","Separation","Other"]="General"
+class DailyAttendance(BaseModel):
+    day:date
+    time_in:str=Field("",pattern=r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    time_out:str=Field("",pattern=r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    scheduled_in:str=Field("",pattern=r"^$|^([01][0-9]|2[0-3]):[0-5][0-9]$")
+    grace:int=Field(0,ge=0,le=120)
+    status:Literal["Present","Absent","LWP","Leave","Weekly off","Holiday","HR Review","Half Day","OD"]
 def install_lifecycle(app,permit):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS lifecycle_v1152(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),kind TEXT,effective TEXT,department TEXT,designation TEXT,site TEXT,old_salary INTEGER,new_salary INTEGER,note TEXT,created TEXT)")
@@ -150,3 +157,18 @@ def install_lifecycle(app,permit):
                 story.append(Spacer(1,8))
         b=io.BytesIO();SimpleDocTemplate(b).build(story)
         return Response(b.getvalue(),media_type="application/pdf",headers={"Content-Disposition":"attachment","Cache-Control":"no-store"})
+
+    with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS daily_attendance_v13(id TEXT REFERENCES employee(id),day TEXT,time_in TEXT,time_out TEXT,scheduled_in TEXT,grace INTEGER,status TEXT,PRIMARY KEY(id,day))")
+    @app.get("/v13/attendance/{ident}")
+    def daily_history(ident:str,month:str,user=Depends(hr)):
+        from demo_v6 import days
+        days(month)
+        with db() as c:return rows(c,"SELECT * FROM daily_attendance_v13 WHERE id=? AND substr(day,1,7)=? ORDER BY day",(ident,month))
+    @app.post("/v13/attendance/{ident}")
+    def daily_save(ident:str,p:DailyAttendance,user=Depends(hr)):
+        with db() as c:
+            if not c.execute("SELECT 1 FROM employee WHERE id=?",(ident,)).fetchone():raise HTTPException(404,"Employee not found")
+            c.execute("INSERT INTO daily_attendance_v13 VALUES(?,?,?,?,?,?,?) ON CONFLICT(id,day) DO UPDATE SET time_in=excluded.time_in,time_out=excluded.time_out,scheduled_in=excluded.scheduled_in,grace=excluded.grace,status=excluded.status",(ident,str(p.day),p.time_in,p.time_out,p.scheduled_in,p.grace,p.status))
+            c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Saved daily attendance "+ident+" "+str(p.day)))
+        return {"ok":True}
