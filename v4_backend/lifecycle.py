@@ -231,3 +231,31 @@ def install_lifecycle(app,permit):
                 c.executemany("INSERT INTO daily_attendance_v13(id,day,time_in,time_out,scheduled_in,grace,status,source_hours,remark,raw_status) VALUES(?,?,?,?,'',0,?,?,?,?) ON CONFLICT(id,day) DO NOTHING",matched)
                 c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Imported biometric workbook"))
             return {"records":len(batch),"matched":len(matched),"unmatched_codes":unmatched,"confirmed":p.confirm}
+
+    @app.post("/v132/master-preview")
+    def master_preview(p:BiometricUpload,user=Depends(hr)):
+        from openpyxl import load_workbook
+        import zipfile
+        if p.confirm:raise HTTPException(409,"Production employee migration is not enabled in demo")
+        try:
+            raw=base64.b64decode(p.data,validate=True)
+            if len(raw)>5000000:raise ValueError("File too large")
+            with zipfile.ZipFile(io.BytesIO(raw)) as z:
+                if sum(x.file_size for x in z.infolist())>50000000:raise ValueError("Workbook too large")
+            w=load_workbook(io.BytesIO(raw),read_only=True,data_only=True)
+            try:
+                it=w.active.values
+                header=[str(x or "").strip().lower() for x in next(it)]
+                idx=[header.index(k) for k in ("employee id","employee name","division","department","designation","shift","employment status","joining date","last working date")]
+                seen=set();statuses={};divisions={}
+                for n,row in enumerate(it,2):
+                    if n>30000:raise ValueError("Too many rows")
+                    if not any(x is not None for x in row):continue
+                    v=[row[i] for i in idx];ident=str(v[0] or "").strip()
+                    if not ident or not v[1] or ident in seen:raise ValueError("Missing or duplicate identity at row "+str(n))
+                    seen.add(ident)
+                    status=str(v[6] or "").strip();division=str(v[2] or "").strip()
+                    statuses[status]=statuses.get(status,0)+1;divisions[division]=divisions.get(division,0)+1
+            finally:w.close()
+        except Exception as e:raise HTTPException(422,str(e))
+        return {"employees":len(seen),"statuses":statuses,"divisions":divisions,"payroll_ready":0,"saved":False}
