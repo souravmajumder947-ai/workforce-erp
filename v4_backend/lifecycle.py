@@ -1,4 +1,6 @@
 """Additive demo employment records. Events are informational, not payroll mutations."""
+import base64, binascii, io
+from fastapi.responses import Response
 from datetime import date,datetime,timezone
 from typing import Literal
 from fastapi import Depends,HTTPException
@@ -17,6 +19,11 @@ class Warning(BaseModel):
     issued:date
     subject:str=Field(min_length=1,max_length=150)
     detail:str=Field(min_length=1,max_length=4000)
+class Document(BaseModel):
+    name:str=Field(min_length=1,max_length=120)
+    kind:Literal["Photo","Document"]
+    data:str=Field(max_length=2800000)
+    expiry:date|None=None
 def install_lifecycle(app,permit):
     with db() as c:
         c.execute("CREATE TABLE IF NOT EXISTS lifecycle_v1152(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),kind TEXT,effective TEXT,department TEXT,designation TEXT,site TEXT,old_salary INTEGER,new_salary INTEGER,note TEXT,created TEXT)")
@@ -49,3 +56,35 @@ def install_lifecycle(app,permit):
             c.execute("INSERT INTO warnings_v1153(id,issued,subject,detail,created) VALUES(?,?,?,?,?)",(ident,str(p.issued),p.subject,p.detail,now))
             c.execute("INSERT INTO audit VALUES(?,?,?)",(now,user[1],"Recorded warning "+ident))
         return {"ok":True}
+
+    with db() as c:
+        c.execute("CREATE TABLE IF NOT EXISTS documents_v12(seq INTEGER PRIMARY KEY,id TEXT REFERENCES employee(id),name TEXT,kind TEXT,mime TEXT,data BLOB,expiry TEXT)")
+    @app.get("/v12/documents/{ident}")
+    def documents(ident:str,user=Depends(hr)):
+        with db() as c:return rows(c,"SELECT seq,name,kind,mime,expiry FROM documents_v12 WHERE id=? ORDER BY seq DESC",(ident,))
+    @app.post("/v12/documents/{ident}")
+    def upload(ident:str,p:Document,user=Depends(hr)):
+        try:
+            raw=base64.b64decode(p.data,validate=True)
+            if not raw or len(raw)>2000000:raise ValueError()
+            if p.kind=="Photo":
+                from PIL import Image
+                with Image.open(io.BytesIO(raw)) as im:
+                    if im.format not in ("JPEG","PNG") or im.width*im.height>12000000:raise ValueError()
+                    out=io.BytesIO();im.convert("RGB").save(out,format="JPEG",quality=85);raw=out.getvalue()
+                mime="image/jpeg"
+            else:
+                if not raw.startswith(b"%PDF-"):raise ValueError()
+                mime="application/pdf"
+        except Exception:raise HTTPException(422,"Use JPEG/PNG photos or PDF documents up to 2 MB")
+        with db() as c:
+            if not c.execute("SELECT 1 FROM employee WHERE id=?",(ident,)).fetchone():raise HTTPException(404,"Employee not found")
+            c.execute("INSERT INTO documents_v12(id,name,kind,mime,data,expiry) VALUES(?,?,?,?,?,?)",(ident,p.name,p.kind,mime,raw,str(p.expiry) if p.expiry else None))
+            c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Uploaded employee document "+ident))
+        return {"ok":True}
+    @app.get("/v12/documents/{ident}/{seq}")
+    def download(ident:str,seq:int,user=Depends(hr)):
+        with db() as c:
+            r=c.execute("SELECT mime,data FROM documents_v12 WHERE id=? AND seq=?",(ident,seq)).fetchone()
+            if not r:raise HTTPException(404,"Document not found")
+        return Response(r[1],media_type=r[0],headers={"Content-Disposition":"attachment","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"})
