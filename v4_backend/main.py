@@ -94,3 +94,6 @@ install_v11(app,permit)
 
 from salary_structure import install_structure
 install_structure(app,permit)
+
+from lifecycle import install_lifecycle
+install_lifecycle(app,permit)
