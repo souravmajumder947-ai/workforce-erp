@@ -236,7 +236,7 @@ def install_lifecycle(app,permit):
     def master_preview(p:BiometricUpload,user=Depends(hr)):
         from openpyxl import load_workbook
         import zipfile
-        if p.confirm:raise HTTPException(409,"Production employee migration is not enabled in demo")
+        if p.confirm and user[1]!="admin":raise HTTPException(403,"Admin required")
         try:
             raw=base64.b64decode(p.data,validate=True)
             if len(raw)>5000000:raise ValueError("File too large")
@@ -247,15 +247,26 @@ def install_lifecycle(app,permit):
                 it=w.active.values
                 header=[str(x or "").strip().lower() for x in next(it)]
                 idx=[header.index(k) for k in ("employee id","employee name","division","department","designation","shift","employment status","joining date","last working date")]
-                seen=set();statuses={};divisions={}
+                seen=set();statuses={};divisions={};staged=[]
                 for n,row in enumerate(it,2):
                     if n>30000:raise ValueError("Too many rows")
                     if not any(x is not None for x in row):continue
                     v=[row[i] for i in idx];ident=str(v[0] or "").strip()
                     if not ident or not v[1] or ident in seen:raise ValueError("Missing or duplicate identity at row "+str(n))
                     seen.add(ident)
+                    staged.append((ident,*[str(x or "").strip() for x in v[1:]]))
                     status=str(v[6] or "").strip();division=str(v[2] or "").strip()
                     statuses[status]=statuses.get(status,0)+1;divisions[division]=divisions.get(division,0)+1
             finally:w.close()
         except Exception as e:raise HTTPException(422,str(e))
-        return {"employees":len(seen),"statuses":statuses,"divisions":divisions,"payroll_ready":0,"saved":False}
+        if p.confirm:
+            if any(not x[0].startswith("DEMO-") for x in staged):raise HTTPException(409,"Only anonymized DEMO employee IDs permitted until production security is ready")
+            with db() as c:
+                c.execute("BEGIN IMMEDIATE")
+                existing={r[0] for r in c.execute("SELECT id FROM employee")}
+                if existing & seen:raise HTTPException(409,"Existing employee IDs overlap; no records saved")
+                for ident,name,division,department,designation,shift,status,joining,last in staged:
+                    c.execute("INSERT INTO employee(id,name,site,salary,active) VALUES(?,?,?,?,0)",(ident,name,division,0))
+                    c.execute("INSERT INTO lifecycle_v1152(id,kind,effective,department,designation,site,note,created) VALUES(?,?,?,?,?,?,?,?)",(ident,"Profile update",date.today().isoformat(),department,designation,division,"Imported status: "+status+"; shift: "+shift+"; joining: "+joining+"; last working: "+last,datetime.now(timezone.utc).isoformat()))
+                c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Imported anonymized employee master"))
+        return {"employees":len(seen),"statuses":statuses,"divisions":divisions,"payroll_ready":0,"saved":p.confirm}
