@@ -120,3 +120,29 @@ def install_lifecycle(app,permit):
         b=io.BytesIO()
         SimpleDocTemplate(b,pagesize=A4).build(story)
         return Response(b.getvalue(),media_type="application/pdf",headers={"Content-Disposition":"attachment","Cache-Control":"no-store"})
+
+    @app.get("/v12/dossier/{ident}")
+    def dossier(ident:str,sections:str="profile,employment,attendance,payroll",user=Depends(hr)):
+        from reportlab.platypus import SimpleDocTemplate,Paragraph,Spacer
+        from reportlab.lib.styles import getSampleStyleSheet
+        from xml.sax.saxutils import escape
+        selected=set(sections.split(","))
+        queries={"employment":"SELECT kind,effective,department,designation,site,old_salary,new_salary,note FROM lifecycle_v1152 WHERE id=? ORDER BY effective DESC","attendance":"SELECT month,paid_days,ot_days FROM attendance WHERE id=? ORDER BY month DESC","payroll":"SELECT month,gross,deductions,net FROM payroll_v7 WHERE id=? ORDER BY month DESC","warnings":"SELECT issued,subject,detail FROM warnings_v1153 WHERE id=? ORDER BY issued DESC","documents":"SELECT name,kind,expiry FROM documents_v12 WHERE id=? ORDER BY seq DESC"}
+        if not selected or selected-({"profile"}|set(queries)):raise HTTPException(422,"Invalid report sections")
+        with db() as c:
+            e=c.execute("SELECT * FROM employee WHERE id=?",(ident,)).fetchone()
+            if not e:raise HTTPException(404,"Employee not found")
+            data={k:rows(c,q,(ident,)) for k,q in queries.items() if k in selected}
+            if "profile" in selected:data={"profile":[dict(e)],**data}
+            c.execute("INSERT INTO audit VALUES(?,?,?)",(datetime.now(timezone.utc).isoformat(),user[1],"Exported employee dossier "+ident))
+        styles=getSampleStyleSheet()
+        story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("Confidential HR dossier - fictional demo",styles["Heading2"]),Paragraph(escape(ident+" | "+e["name"]),styles["BodyText"])]
+        for k,records in data.items():
+            story.append(Paragraph(k.title(),styles["Heading2"]))
+            if not records:story.append(Paragraph("No saved records",styles["BodyText"]))
+            for record in records:
+                for field,value in record.items():
+                    story.append(Paragraph(escape(field.replace("_"," ").title()+": "+str(value if value is not None else "")),styles["BodyText"]))
+                story.append(Spacer(1,8))
+        b=io.BytesIO();SimpleDocTemplate(b).build(story)
+        return Response(b.getvalue(),media_type="application/pdf",headers={"Content-Disposition":"attachment","Cache-Control":"no-store"})
