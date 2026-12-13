@@ -68,7 +68,7 @@ def install_v7(app,permit):
         with db() as c:
             e=rows(c,"SELECT * FROM employee WHERE id=?",(ident,))
             if not e:raise HTTPException(404,"Employee not found")
-            return {"employee":e[0],"attendance":rows(c,"SELECT * FROM attendance WHERE id=? ORDER BY month DESC",(ident,)),"payroll":rows(c,"SELECT * FROM payroll_v7 WHERE id=? ORDER BY month DESC",(ident,))}
+            return {"employee":e[0],"attendance":rows(c,"SELECT * FROM attendance WHERE id=? ORDER BY month DESC",(ident,)),"payroll":rows(c,"SELECT p.*, COALESCE(s.status,'Draft') AS status FROM payroll_v7 p LEFT JOIN payroll_control s ON p.month=s.month WHERE p.id=? ORDER BY p.month DESC",(ident,))}
     @app.get("/v7/report")
     def report(kind:str,month:str="2026-11",ident:str="",user=Depends(permit("admin","hr","md"))):
         allowed={"admin":["employee","attendance","production","payroll"],"hr":["employee","attendance","payroll"],"md":["production"]}
