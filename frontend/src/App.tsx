@@ -256,7 +256,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           </div>
 
           <div className="glass filter-v3"><label>From <input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To <input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><small>MD production uses selected dates and plant; workforce is current</small></div>
-          {active === 'Settings' && <><AuroraSettings/><CinemaSettings/></>}
+          {active === 'Settings' && <><AuroraSettings/><CinemaSettings token={token} role={role}/></>}
           {active === 'Security Center' && <Operations kind="activity" token={token}/>}
           {active === 'Security Center' && <SecureWorkspace key={active} token={token} page={active} logout={logout}/>}
           {role==='Admin'&&active==='Production'&&<Operations kind="machines" token={token}/>}

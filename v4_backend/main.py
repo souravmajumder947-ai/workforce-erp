@@ -98,6 +98,9 @@ install_structure(app,permit)
 from lifecycle import install_lifecycle
 install_lifecycle(app,permit)
 
+from appearance import install_appearance
+install_appearance(app,permit)
+
 # Serve the compiled frontend on the same origin in cloud staging.
 from pathlib import Path
 from fastapi.staticfiles import StaticFiles

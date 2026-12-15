@@ -3,7 +3,7 @@ import './aurora.css'
 import UltimateScene,{playCinemaCue} from './UltimateScene'
 import type {ScenePhase} from './UltimateScene'
 import ReactiveParticles from './ReactiveParticles'
-import {CinemaBackground,readCinema} from './Cinema'
+import {CinemaBackground,readCinema,loadSharedAppearance,sharedPreferences} from './Cinema'
 import type {CSSProperties} from 'react'
 import type {FormEvent,ReactNode} from 'react'
 function LoginClock(){const [now,setNow]=useState(()=>new Date());useEffect(()=>{const t=setInterval(()=>setNow(new Date()),1000);return()=>clearInterval(t)},[]);return <div className="cinema-clock"><strong>{now.toLocaleTimeString('en-IN',{timeZone:'Asia/Kolkata',hour:'2-digit',minute:'2-digit',second:'2-digit',hour12:true})} IST</strong><small>{now.toLocaleDateString('en-IN',{timeZone:'Asia/Kolkata',weekday:'long',day:'numeric',month:'long',year:'numeric'})}</small></div>}
@@ -18,7 +18,9 @@ export default function LoginGate({render}:{render:(token:string,role:string,log
  useEffect(()=>{if(restoring)return;try{if(session)sessionStorage.setItem(sessionKey,JSON.stringify(session));else sessionStorage.removeItem(sessionKey)}catch{}},[session,restoring])
  const [user,setUser]=useState('admin'),[password,setPassword]=useState(''),[error,setError]=useState(''),[busy,setBusy]=useState(false)
  const [welcome,setWelcome]=useState(false),[showPassword,setShowPassword]=useState(false),[fullError,setFullError]=useState('')
- const cinema=readCinema()
+ const [shared,setShared]=useState<ReturnType<typeof sharedPreferences>|null>(null)
+ useEffect(()=>{if(session)return;let cancelled=false;loadSharedAppearance().then(d=>{if(!cancelled)setShared(d.manifest?sharedPreferences(d.manifest):null)}).catch(()=>{if(!cancelled)setShared(null)});return()=>{cancelled=true}},[session])
+ const cinema=shared||readCinema()
  const [invalid,setInvalid]=useState(false),[forming,setForming]=useState(true),[dissolving,setDissolving]=useState(false),[pulse,setPulse]=useState(false),[beat,setBeat]=useState(0)
  const motion=cinema.performance!=='eco'&&cinema.transition==='cinematic'&&!window.matchMedia('(prefers-reduced-motion: reduce)').matches&&localStorage.getItem('erp-aurora-motion')!=='off'
  const phase:ScenePhase=welcome?(dissolving?'success':'welcome'):invalid?'error':busy?'verifying':password?'typing':forming?'forming':'idle'
