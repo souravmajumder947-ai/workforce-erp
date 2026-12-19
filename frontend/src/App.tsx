@@ -20,6 +20,8 @@ import {CinemaSettings} from './Cinema'
 import V6 from './V6'
 import V7 from './V7'
 import CommandCentre from './CommandCentre'
+import ExecutiveJarvis from './ExecutiveJarvis'
+import type {Dataset} from './executiveIntelligence'
 import Operations from './Operations'
 
 const modules = [
@@ -149,6 +151,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
   const [fullError,setFullError]=useState('')
   useEffect(()=>{const id=setInterval(()=>setClock(new Date()),1000);return ()=>clearInterval(id)},[])
   const [showLegacy,setShowLegacy]=useState(false)
+  const [dataset,setDataset]=useState<Dataset>('complete')
   const [active, setActive] = useState(role==='HR'?'Employee 360°':'MD Dashboard')
   const [collapsed, setCollapsed] = useState(false)
   const [plant, setPlant] = useState('All Demo Plants')
@@ -171,7 +174,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V14.1</small>
+              <small>WORKFORCE ERP V14.2</small>
             </div>
           )}
         </div>
@@ -264,8 +267,9 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {role==='Admin'&&['Contractors','Reel & RM Stock','Store & Dispatch','Internal Audit'].includes(active)&&<Operations key={active} kind={({ 'Contractors':'contractors','Reel & RM Stock':'reels','Store & Dispatch':'dispatch','Internal Audit':'audit'} as Record<string,string>)[active]} token={token}/>}
           {active==='HR Management'&&['Admin','HR'].includes(role)&&<SalaryStructure token={token}/>}
           {['HR Management','Attendance','Production'].includes(active) && <V6 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
-          {active==='MD Dashboard'&&<CommandCentre token={token} from={from} to={to} plant={plant}/>}
-          {['Employee 360°','Payroll','Reports Center','JARVIS AI','Security Center'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
+          {active==='MD Dashboard'&&<CommandCentre token={token} from={from} to={to} plant={plant} dataset={dataset} setDataset={setDataset}/>}
+          {['Employee 360°','Payroll','Reports Center','Security Center'].includes(active) && <V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/>}
+          {active==='JARVIS AI'&&<ExecutiveJarvis token={token} role={role} from={from} to={to} plant={plant} dataset={dataset} setDataset={setDataset}/>}
           {active === 'MD Dashboard' && <details><summary>Previous dashboard (optional)</summary><V7 key={active} page={active} token={token} role={role} from={from} to={to} plant={plant}/></details>}
           {active === 'MD Dashboard' && <button className="primary-button" onClick={()=>setShowLegacy(v=>!v)}>{showLegacy?"Hide":"Show"} legacy fictional visual sample</button>}
           {active === 'MD Dashboard' && showLegacy ? (
@@ -359,7 +363,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
         </motion.section>
 
         <footer>
-          Reliable ERP V14.1 · Executive Intelligence ·
+          Reliable ERP V14.2 · Executive Intelligence ·
           Created by Sourav Majumder
         </footer>
       </main>
@@ -376,7 +380,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
               <X size={20} />
             </button>
           </div>
-          <V7 page="JARVIS AI" token={token} role={role} from={from} to={to} plant={plant}/>
+          <ExecutiveJarvis token={token} role={role} from={from} to={to} plant={plant} dataset={dataset} setDataset={setDataset}/>
         </motion.div>
       )}
 
