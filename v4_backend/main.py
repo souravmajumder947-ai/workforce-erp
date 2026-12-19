@@ -101,6 +101,9 @@ install_lifecycle(app,permit)
 from employee_intelligence import install_employee_intelligence
 install_employee_intelligence(app,permit)
 
+from attendance_lab import install_lab
+install_lab(app,identity)
+
 from appearance import install_appearance
 install_appearance(app,permit)
 
