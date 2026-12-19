@@ -104,6 +104,9 @@ install_employee_intelligence(app,permit)
 from attendance_lab import install_lab
 install_lab(app,identity)
 
+from payroll_lab import install_payroll_lab
+install_payroll_lab(app,identity)
+
 from appearance import install_appearance
 install_appearance(app,permit)
 
@@ -113,3 +116,4 @@ from fastapi.staticfiles import StaticFiles
 frontend_dist=Path(__file__).resolve().parent.parent/"frontend"/"dist"
 if (frontend_dist/"index.html").is_file():
     app.mount("/",StaticFiles(directory=str(frontend_dist),html=True),name="frontend")
+

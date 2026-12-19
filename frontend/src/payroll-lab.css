@@ -1,0 +1,7 @@
+.payroll-lab .payroll-editor {margin-top:16px;border:1px solid rgba(88,213,230,.45);background:rgba(11,30,48,.75)}
+.payroll-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin:12px 0 18px}
+.payroll-fields label{display:flex;flex-direction:column;gap:6px;font-size:13px;color:var(--text-secondary,#a7bbc9)}
+.payroll-fields input{min-width:0;width:100%;padding:9px;background:rgba(9,20,37,.45);border:1px solid rgba(155,201,231,.25);border-radius:8px;color:inherit}
+.payroll-fields input:disabled{opacity:.85}
+.payroll-lab .machine-table button{white-space:nowrap}
+.payroll-lab .lab-table{max-height:370px;overflow:auto}
