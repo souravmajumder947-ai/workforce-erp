@@ -19,17 +19,22 @@ def sections(d):
     plants=defaultdict(lambda:[0,0])
     for m in d["machines"]:
         plants[m["site"]][0]+=m["tons"];plants[m["site"]][1]+=m["people"]
+    notes=NOTES.copy()
+    if d.get("dataset")=="complete":
+        notes[2]="Fictional daily machine targets; Sunday is not a scheduled day."
+        notes[4]="Fictional attendance is based on scheduled person-days; no actual employees or payroll approvals."
     return [
       ("Executive Dashboard",["Metric","Value"],[[k,d[k]] for k in ("tons","headcount","gross","net","payroll_status","production_days")]),
+      ("Period Comparison",["Metric","Value"],[[k,d.get(k)] for k in ("previous_start","previous_end","previous_tons","previous_days","production_change","daily_average","previous_daily_average")]),
       ("Production Analysis",["Plant","Tons","Manpower entries","Tons per entry"],[[k,round(v[0],2),v[1],round(v[0]/v[1],2) if v[1] else None] for k,v in plants.items()]),
       ("Machine Performance",["Date","Plant","Machine","Actual T","Target reference","Indicative achievement %","People","Standard"],[[m["day"],m["site"],m["machine"],m["tons"],m["target"],round(m["tons"]/m["target"]*100,2) if m["target"] else None,m["people"],m["standard_people"]] for m in d["machines"]]),
-      ("Workforce Analytics",["Metric","Value"],[[k,d[k]] for k in ("headcount","manpower_entries","tons_per_entry","paid_days","ot_days")]),
+      ("Workforce Analytics",["Metric","Value"],[[k,d.get(k)] for k in ("headcount","manpower_entries","tons_per_entry","paid_days","ot_days","scheduled_person_days","present_person_days","absent_person_days","attendance_rate","absenteeism","manpower_coverage","target_achievement")]),
       ("Payroll Summary",["Component","INR"],[[k,d[k]] for k in ("earned","ot","fixed","gross","deductions","net")]),
       ("Cost Intelligence",["Metric","Value"],[["Payroll per recorded ton (INR)",d["payroll_per_recorded_ton"]],["Recorded tons",d["tons"]]]),
       ("Management Alerts",["Alert"],[[x] for x in d["alerts"]] or [["No automated exceptions identified"]]),
-      ("Calculation Notes",["Note"],[[x] for x in NOTES])]
+      ("Calculation Notes",["Note"],[[x] for x in notes])]
 def label(x):
-    return {"tons":"Production (T)","headcount":"Current active workforce","gross":"Approved gross payroll (INR)","net":"Net payroll (INR)","ot":"Overtime (INR)","earned":"Earned salary (INR)","fixed":"Fixed allowances (INR)","deductions":"Deductions (INR)"}.get(x,x.replace("_"," ").title()) if isinstance(x,str) else x
+    return {"production_change":"Output change (%)","attendance_rate":"Attendance rate (%)","absenteeism":"Absenteeism (%)","manpower_coverage":"Manpower coverage (%)","target_achievement":"Target achievement (%)","tons":"Production (T)","headcount":"Current active workforce","gross":"Approved gross payroll (INR)","net":"Net payroll (INR)","ot":"Overtime (INR)","earned":"Earned salary (INR)","fixed":"Fixed allowances (INR)","deductions":"Deductions (INR)"}.get(x,x.replace("_"," ").title()) if isinstance(x,str) else x
 def indian(v):
     if v is None:return "Unavailable"
     sign="-" if v<0 else ""
@@ -42,7 +47,7 @@ def indian(v):
 def xlsx(d):
     w=Workbook();w.remove(w.active)
     for title,headers,data in sections(d):
-        s=w.create_sheet(title);s.append(["RELIABLE PACKAGING INDUSTRIES LIMITED"]);s.append([f'FICTIONAL TEST | {d["start"]} to {d["end"]} | {d["site"]}']);s.append(headers)
+        s=w.create_sheet(title);s.append(["RELIABLE PACKAGING INDUSTRIES LIMITED"]);s.append([f'FICTIONAL TEST | {d.get("dataset_label","Existing demo records")} | {d["start"]} to {d["end"]} | {d["site"]}']);s.append(headers)
         for row in data:
             s.append([label(v) if i==0 and len(headers)==2 and headers[0] in ("Metric","Component") else "Unavailable" if v is None else v for i,v in enumerate(row)])
             for cell in s[s.max_row]:
@@ -83,7 +88,7 @@ def pdf(d):
     b=io.BytesIO();styles=getSampleStyleSheet()
     styles["Normal"].fontSize=9;styles["Normal"].leading=11
     styles["Heading2"].fontSize=12;styles["Heading2"].leading=15;styles["Heading2"].spaceBefore=8;styles["Heading2"].spaceAfter=5
-    story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("Executive report | FICTIONAL TEST",styles["Heading2"]),Paragraph(escape(f'{d["start"]} to {d["end"]} | {d["site"]}'),styles["Normal"]),Spacer(1,12)]
+    story=[Paragraph("RELIABLE PACKAGING INDUSTRIES LIMITED",styles["Title"]),Paragraph("Executive report | FICTIONAL TEST",styles["Heading2"]),Paragraph(escape(f'{d.get("dataset_label","Existing demo records")} | {d["start"]} to {d["end"]} | {d["site"]}'),styles["Normal"]),Spacer(1,12)]
     kpis=[("Production (T)",indian(d["tons"])),("Active workforce",str(d["headcount"])),("Gross payroll (INR)",indian(d["gross"])),("Net payroll (INR)",indian(d["net"]))]
     cards=Table([[Paragraph(escape(k),styles["Normal"]) for k,v in kpis],[Paragraph("<b>"+escape(v)+"</b>",styles["Heading2"]) for k,v in kpis]],colWidths=[115]*4)
     cards.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,-1),colors.HexColor("#E5F1F5")),("BOX",(0,0),(-1,-1),.5,colors.HexColor("#9DBBCB")),("VALIGN",(0,0),(-1,-1),"TOP")]))

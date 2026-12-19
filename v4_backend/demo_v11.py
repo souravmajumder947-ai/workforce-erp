@@ -1,5 +1,7 @@
 """V11 aggregate-only local demo intelligence; no schema or payroll mutations."""
 from datetime import date
+from typing import Literal
+from executive_demo import sample_snapshot
 from calendar import monthrange
 from fastapi import Depends, HTTPException
 from demo_v6 import db, rows, SITES
@@ -33,16 +35,23 @@ def snapshot(start,end,site):
     if any(p["target"] is None for p in machines):alerts.append("Machine target missing for some recorded machine-days.")
     return dict(start=a,end=b,site=site,tons=tons,headcount=head,manpower_entries=people,tons_per_entry=round(tons/people,2) if people else None,production_days=len({p["day"] for p in prod}),payroll_status=status,gross=gross,earned=round(pay[3],2) if gross is not None else None,fixed=round(pay[4],2) if gross is not None else None,deductions=round(pay[5],2) if gross is not None else None,net=round(pay[6],2) if gross is not None else None,ot=round(pay[2],2) if gross is not None else None,payroll_per_recorded_ton=round(gross/tons,2) if gross is not None and tons else None,paid_days=attendance[1] if attendance else None,ot_days=attendance[2] if attendance else None,machines=machines,alerts=alerts)
 
+def selected_snapshot(start,end,site,dataset):
+    if start>end or site not in (*SITES,"All Demo Plants"):
+        raise HTTPException(422,"Invalid filters")
+    if dataset=="complete":
+        return sample_snapshot(start,end,site)
+    return dict(snapshot(start,end,site),dataset="recorded",dataset_label="Existing demo records")
+
 def install_v11(app,permit):
     md=permit("admin","md")
     @app.get("/v11/executive")
-    def executive(start:date,end:date,site:str="All Demo Plants",user=Depends(md)):
-        return snapshot(start,end,site)
+    def executive(start:date,end:date,site:str="All Demo Plants",dataset:Literal["recorded","complete"]="recorded",user=Depends(md)):
+        return selected_snapshot(start,end,site,dataset)
     @app.get("/v11/executive/export")
-    def export(start:date,end:date,site:str="All Demo Plants",user=Depends(md)):
+    def export(start:date,end:date,site:str="All Demo Plants",dataset:Literal["recorded","complete"]="recorded",user=Depends(md)):
         from executive_reports import xlsx
-        return xlsx(snapshot(start,end,site))
+        return xlsx(selected_snapshot(start,end,site,dataset))
     @app.get("/v11/executive/pdf")
-    def pdf(start:date,end:date,site:str="All Demo Plants",user=Depends(md)):
+    def pdf(start:date,end:date,site:str="All Demo Plants",dataset:Literal["recorded","complete"]="recorded",user=Depends(md)):
         from executive_reports import pdf as render_pdf
-        return render_pdf(snapshot(start,end,site))
+        return render_pdf(selected_snapshot(start,end,site,dataset))

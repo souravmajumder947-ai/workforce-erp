@@ -22,3 +22,5 @@
 .executive-alerts p{color:#bdcfe1;line-height:1.5}
 @media(max-width:900px){.executive-readiness{grid-template-columns:1fr}.executive-machine{min-width:650px}}
 @media(max-width:480px){.command-kpis{grid-template-columns:1fr}}
+
+.executive-source{display:flex;align-items:center;gap:8px;font-size:12px;color:#bfd6e7;flex-wrap:wrap}.executive-source select{max-width:100%;padding:9px;border:1px solid #456277;border-radius:8px;background:#132b3c;color:#ecf7ff}.executive-sample{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;padding:10px 14px;margin:12px 0;border:1px solid #4db8c957;border-radius:10px;background:#22536333;color:#bceaf3;font-size:12px}.executive-sample b{color:#e2faff}.command-heading .module-toolbar{flex-wrap:wrap;justify-content:flex-end}
