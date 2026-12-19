@@ -174,7 +174,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
           {!collapsed && (
             <div>
               <strong>RELIABLE</strong>
-              <small>WORKFORCE ERP V14.2</small>
+              <small>WORKFORCE ERP V15.0</small>
             </div>
           )}
         </div>
@@ -363,7 +363,7 @@ function Dashboard({token,role,logout}:{token:string;role:string;logout:()=>void
         </motion.section>
 
         <footer>
-          Reliable ERP V14.2 · Executive Intelligence ·
+          Reliable ERP V15.0 · Executive Intelligence ·
           Created by Sourav Majumder
         </footer>
       </main>

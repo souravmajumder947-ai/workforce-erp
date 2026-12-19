@@ -98,6 +98,9 @@ install_structure(app,permit)
 from lifecycle import install_lifecycle
 install_lifecycle(app,permit)
 
+from employee_intelligence import install_employee_intelligence
+install_employee_intelligence(app,permit)
+
 from appearance import install_appearance
 install_appearance(app,permit)
 
